@@ -15,6 +15,14 @@ from stories.models import (
 from stories.services.gemini import generate_story
 from stories.services.article_manager import get_or_create_article
 
+# For bias classfication funcionality
+import logging
+
+from google.genai.errors import APIError
+from stories.services.article_manager import find_existing_article
+from stories.services.bias_classifier import classify_article
+
+logger = logging.getLogger(__name__)
 
 @transaction.atomic
 def create_story() -> Story:
@@ -114,7 +122,15 @@ def link_revision_article(
         pk=article.pk
     )
 
-    # Temporarily retain the source text for editorial review.
+    # Reuse saved labels and classify unrated sources before the transaction.
+    bias_label = article_data.get("bias_label")
+    if bias_label and not article.biascategory:
+        article.biascategory = bias_label
+        article.biassource = "Reel News (Gemini)"
+        article.save(update_fields=["biascategory", "biassource"])
+
+
+    #Temporarily retain the source text for editorial review.
     # If the Article already exists, restore its text if it was
     # previously deleted after publication.
     ArticleText.objects.update_or_create(
@@ -132,6 +148,30 @@ def link_revision_article(
 
     return link
 
+# +++++++++++++++++++++ BIAS CLASSIFICATION HELPER +++++++++++++++++++++
+def get_or_classify_article_bias(article_data: dict) -> str | None:
+    """Return the saved article label, or call Gemini if none exists.
+
+    Allows for reuse of the article label across story revisions
+    """
+    existing_article = find_existing_article(article_data["text"])
+
+    if existing_article is not None and existing_article.biascategory:
+        return existing_article.biascategory
+
+    try:
+        return classify_article(
+            title=article_data["title"],
+            text=article_data["text"],
+        )
+    except (APIError, ValueError) as error:
+        # Leave the classification blank so a later submission can retry.
+        # A blank classifciation label doesn't mean the story itself is invalid, it can still be published.
+        logger.warning(
+            "Article bias classification failed (%s).",
+            type(error).__name__,
+        )
+        return None
 
 def generate_and_save_story(articles: list[dict]) -> Story:
     """
@@ -143,6 +183,12 @@ def generate_and_save_story(articles: list[dict]) -> Story:
 
     # Generate the headline and summary before opening a transaction.
     generated = generate_story(article_texts)
+
+    # Get the labels before opening the database transaction.
+    articles = [
+        {**article, "bias_label": get_or_classify_article_bias(article)}
+        for article in articles
+    ]
 
     # Ensure all database operations succeed or fail together.
     with transaction.atomic():
@@ -200,6 +246,13 @@ def generate_and_save_revision(
         previous_headline=previous_revision.headline,
         previous_summary=previous_revision.summary,
     )
+
+    # Get the labels before opening the database transaction.
+    # If a story revision adds a new source, we should only get one Gemini call, so we must gather labels on current revision.
+    articles = [
+        {**article, "bias_label": get_or_classify_article_bias(article)}
+        for article in articles
+    ]
 
     # Create the new revision inside a database transaction.
     with transaction.atomic():

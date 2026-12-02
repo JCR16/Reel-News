@@ -545,6 +545,7 @@ class StoryAdmin(admin.ModelAdmin):
                 article.link or "",
                 article.title or "Untitled article",
                 publisher_name,
+                article.biascategory or "Not rated",
             ))
 
         if not sources:
@@ -553,7 +554,7 @@ class StoryAdmin(admin.ModelAdmin):
         # Generate a clickable link for each article.
         return format_html_join(
             "",
-            '<div><a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {}</div>',
+            '<div><a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {} - {}</div>',
             sources,
         )
 

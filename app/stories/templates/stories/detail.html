@@ -50,21 +50,38 @@
                             <a href="{{ link.articleid.link }}" target="_blank" rel="noopener noreferrer">
                                 {{ link.articleid.title }}
                             </a>
-                            {% if link.articleid.publisherid %}
-                            <span class="source-publisher">
-                                {{ link.articleid.publisherid.name }}
-                                {% if link.articleid.publisherid.biascategory %}
-                                · {{ link.articleid.publisherid.biascategory }}
+                            <div class="source-details">
+                                {% if link.articleid.publisherid %}
+                                    <span class="source-publisher">
+                                        {{ link.articleid.publisherid.name }}
+                                        {% if link.articleid.publisherid.biascategory %}
+                                            · {{ link.articleid.publisherid.biascategory }}
+                                        {% endif %}
+                                    </span>
                                 {% endif %}
-                            </span>
-                            {% endif %}
+
+                                {% with rating=link.articleid.biascategory %}
+                                    {% if rating == "Unclear" %}
+                                        <span class="source-framing-unclear">Article framing: Unclear</span>
+                                    {% elif rating %}
+                                        <span class="source-framing-badge" data-rating="{{ rating }}">
+                                            <span class="source-framing-inner">
+                                                <span class="source-framing-icon" aria-hidden="true"></span>
+                                                <span class="source-framing-copy">
+                                                    <span class="source-framing-caption">Article framing</span>
+                                                    <strong>{{ rating }}</strong>
+                                                </span>
+                                            </span>
+                                        </span>
+                                    {% endif %}
+                                {% endwith %}
+                            </div>
                         </li>
                         {% endfor %}
                     </ul>
                     {% else %}
                     <p class="placeholder">
-                        Original news articles will be listed here,
-                        grouped by political leaning.
+                        Original news articles will be listed here.
                     </p>
                     {% endif %}
                 </section>
