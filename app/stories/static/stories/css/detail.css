@@ -206,8 +206,8 @@ body.detail-page {
 }
 
 .source-framing-badge[data-rating="Left"]       { --needle-angle: -52deg; }
-.source-framing-badge[data-rating="Lean left"]  { --needle-angle: -28deg; }
-.source-framing-badge[data-rating="Lean right"] { --needle-angle: 28deg; }
+.source-framing-badge[data-rating="Lean Left"]  { --needle-angle: -28deg; }
+.source-framing-badge[data-rating="Lean Right"] { --needle-angle: 28deg; }
 .source-framing-badge[data-rating="Right"]      { --needle-angle: 52deg; }
 
 
