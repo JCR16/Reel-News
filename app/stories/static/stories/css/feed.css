@@ -177,14 +177,23 @@
 }
 
 .category {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 33px;
   background: #0866d9;
   padding: 7px 12px;
   border-radius: 5px;
-  margin-bottom: 15px;
+  margin-bottom: 0;
+  color: #fff;
   font-size: 13px;
   font-weight: bold;
+  text-decoration: none;
   text-transform: uppercase;
+}
+
+.sources-link:visited {
+  color: #fff;
 }
 
 @media (max-width: 360px) {

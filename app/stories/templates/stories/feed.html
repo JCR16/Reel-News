@@ -67,10 +67,11 @@
                 </div>
 
                 <div class="article-action">
-                    <a href="{% url 'story_detail' story.id %}" class="sources-link">
-                        <button type="button" style="cursor: pointer; height: 33px; background: none; border: none;">
-                            <span class="category">Read More</span>
-                        </button>
+                    <a
+                        href="{% url 'story_detail' story.id %}"
+                        class="sources-link category"
+                    >
+                        Read More
                     </a>
 
                     <!-- Only display the bookmark button for eligible stories -->
