@@ -134,12 +134,39 @@
   text-wrap: pretty;
 }
 
+.summary-toggle {
+  margin-left: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.summary-toggle:hover {
+  color: #e63946;
+}
+
+.summary-toggle:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.summary-toggle[hidden] {
+  display: none;
+}
+
 .article-action {
   grid-row: 2;
   align-self: center;
   justify-self: center;
   position: relative;
   z-index: 1;
+  transform: translateY(20px);
 
   /* Arrange action buttons horizontally */
   display: flex;
@@ -149,7 +176,7 @@
 
 .category {
   display: inline-block;
-  background: #e63946;
+  background: #0866d9;
   padding: 7px 12px;
   border-radius: 5px;
   margin-bottom: 15px;
