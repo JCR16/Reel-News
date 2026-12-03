@@ -20,6 +20,29 @@ function getFirstSentence(text) {
     return text;
 }
 
+function setSummaryExpanded(summary, isExpanded) {
+    summary.content.textContent = isExpanded
+        ? summary.fullText
+        : summary.preview;
+    summary.toggle.textContent = isExpanded ? "<-" : "...";
+    summary.toggle.setAttribute("aria-expanded", String(isExpanded));
+    summary.toggle.setAttribute(
+        "aria-label",
+        isExpanded ? "Show less of summary" : "Show full summary"
+    );
+}
+
+function summaryPushesActionsOutsideCard(summary) {
+    const card = summary.element.closest(".article-card");
+    const action = card?.querySelector(".article-action");
+
+    return action &&
+        action.getBoundingClientRect().bottom >
+        card.getBoundingClientRect().bottom;
+}
+
+const expandableSummaries = [];
+
 document.querySelectorAll(".article-summary").forEach((summary) => {
     const content = summary.querySelector(".article-summary-text");
     const toggle = summary.querySelector(".summary-toggle");
@@ -37,16 +60,39 @@ document.querySelectorAll(".article-summary").forEach((summary) => {
 
     content.textContent = preview;
     toggle.hidden = false;
+    const expandableSummary = {
+        element: summary,
+        content,
+        toggle,
+        fullText,
+        preview
+    };
+    expandableSummaries.push(expandableSummary);
 
     toggle.addEventListener("click", () => {
         const isExpanded = toggle.getAttribute("aria-expanded") === "true";
-
-        content.textContent = isExpanded ? preview : fullText;
-        toggle.textContent = isExpanded ? "..." : "<-";
-        toggle.setAttribute("aria-expanded", String(!isExpanded));
-        toggle.setAttribute(
-            "aria-label",
-            isExpanded ? "Show full summary" : "Show less of summary"
-        );
+        setSummaryExpanded(expandableSummary, !isExpanded);
     });
+});
+
+let previousWidth = window.innerWidth;
+let previousHeight = window.innerHeight;
+
+window.addEventListener("resize", () => {
+    const currentWidth = window.innerWidth;
+    const currentHeight = window.innerHeight;
+
+    if (currentWidth < previousWidth || currentHeight < previousHeight) {
+        expandableSummaries.forEach((summary) => {
+            if (
+                summary.toggle.getAttribute("aria-expanded") === "true" &&
+                summaryPushesActionsOutsideCard(summary)
+            ) {
+                setSummaryExpanded(summary, false);
+            }
+        });
+    }
+
+    previousWidth = currentWidth;
+    previousHeight = currentHeight;
 });
