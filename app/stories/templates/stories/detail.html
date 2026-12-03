@@ -11,10 +11,20 @@
 
     <!-- Story detail navigation JavaScript -->
     <script src="{% static 'stories/js/detail-navigation.js' %}" defer></script>
+    <!-- Bookmark interaction JavaScript -->
+    <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
+
 </head>
 <body class="detail-page">
-    <main class="story-detail">
 
+    <!-- CSRF token for authenticated bookmark requests. -->
+    {% if can_bookmark %}
+        <div hidden>
+            {% csrf_token %}
+        </div>
+    {% endif %}
+
+    <main class="story-detail">
 
         <!-- Story detail navigation -->
         <nav class="detail-navigation" aria-label="Story navigation">
@@ -60,7 +70,40 @@
             <img class="story-image" src="{{ story.imageurl }}" alt="">
             {% endif %}
 
-            <h1>{{ revision.headline }}</h1>
+            <!-- Story headline and bookmark action -->
+            <div class="story-heading">
+                <h1>{{ revision.headline }}</h1>
+
+                <!-- Only authenticated users can bookmark stories. -->
+                {% if can_bookmark %}
+                    <button
+                        type="button"
+                        class="bookmark-button"
+                        data-story-id="{{ story.storyid }}"
+                        data-add-url="{% url 'add_bookmark' story.storyid %}"
+                        data-remove-url="{% url 'remove_bookmark' story.storyid %}"
+                        data-status-url="{% url 'bookmark_status' story.storyid %}"
+                        aria-pressed="{{ bookmarked|yesno:'true,false' }}"
+                        aria-label="Bookmark story"
+                        title="Toggle bookmark"
+                    >
+                        <!-- Bookmark icon -->
+                        <svg
+                            width="24"
+                            height="24"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 3H18V21L12 17L6 21Z"/>
+                        </svg>
+                    </button>
+                {% endif %}
+            </div>
 
             <p class="story-meta">
                 Version {{ version_num }}

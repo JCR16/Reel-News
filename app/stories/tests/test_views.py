@@ -669,6 +669,15 @@ class StoryDetailViewTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
+        # Create a mock authenticated user.
+        self.user = MagicMock(spec=User)
+        self.user.pk = 1
+        self.user.is_authenticated = True
+
+        # Mock the bookmark lookup to avoid database access.
+        self.mock_is_bookmarked = self.start_patch("is_bookmarked")
+        self.mock_is_bookmarked.return_value = False
+
         # Create a mock published story.
         self.story = MagicMock(spec=Story)
         self.story.storyid = 10
@@ -722,7 +731,7 @@ class StoryDetailViewTests(SimpleTestCase):
     # Test Helpers
     # ---------------------------------------------------------
 
-    def create_request(self, story_id=10):
+    def create_request(self, story_id=10, authenticated=False):
         """Construct a request to the story detail endpoint."""
 
         url = reverse(
@@ -731,7 +740,7 @@ class StoryDetailViewTests(SimpleTestCase):
         )
 
         request = self.factory.get(url)
-        request.user = AnonymousUser()
+        request.user = self.user if authenticated else AnonymousUser()
 
         return request
 
@@ -805,6 +814,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "can_bookmark": False,
+                "bookmarked": False,
             },
         )
 
@@ -834,6 +845,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "can_bookmark": False,
+                "bookmarked": False,
             },
         )
 
@@ -930,6 +943,8 @@ class StoryDetailViewTests(SimpleTestCase):
                         "sources": [],
                         "is_historical": False,
                         "version_num": 1,
+                        "can_bookmark": False,
+                        "bookmarked": False,
                     },
                 )
 
@@ -1021,6 +1036,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": False,
                 "version_num": 1,
+                "can_bookmark": False,
+                "bookmarked": False,
             },
         )
 
@@ -1182,6 +1199,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": True,
                 "version_num": 2,
+                "can_bookmark": False,
+                "bookmarked": False,
             },
         )
 
@@ -1344,7 +1363,87 @@ class StoryDetailViewTests(SimpleTestCase):
         self.assertTrue(context["is_historical"])
         self.assertEqual(context["version_num"], 1)
 
+    # ---------------------------------------------------------
+    # Bookmark Tests
+    # ---------------------------------------------------------
 
+    def test_story_detail_bookmarked(self):
+        """Display the bookmarked state for an authenticated user"""
+        self.mock_is_bookmarked.return_value = True
+        request = self.create_request(authenticated=True)
+
+        story_detail(request, story_id=10)
+
+        self.mock_is_bookmarked.assert_called_once_with(self.user, 10)
+        context = self.mock_render.call_args.args[2]
+        self.assertIs(context["can_bookmark"], True)
+        self.assertIs(context["bookmarked"], True)
+
+    def test_story_detail_not_bookmarked(self):
+        """Allow authenticated users to bookmark an unbookmarked story"""
+        request = self.create_request(authenticated=True)
+
+        story_detail(request, story_id=10)
+
+        self.mock_is_bookmarked.assert_called_once_with(self.user, 10)
+        context = self.mock_render.call_args.args[2]
+        self.assertIs(context["can_bookmark"], True)
+        self.assertIs(context["bookmarked"], False)
+
+    def test_story_detail_anonymous_bookmarks(self):
+        """Hide bookmark controls and skip lookup for anonymous users"""
+        story_detail(self.create_request(), story_id=10)
+
+        self.mock_is_bookmarked.assert_not_called()
+        context = self.mock_render.call_args.args[2]
+        self.assertIs(context["can_bookmark"], False)
+        self.assertIs(context["bookmarked"], False)
+
+    def test_story_detail_historical_bookmark(self):
+        """Use the story-level bookmark for a historical revision"""
+        self.story.publishedrevisionnum = 7
+        self.revision.revisionnum = 7
+        historical_revision = MagicMock(spec=StoryRevision)
+        historical_revision.revisionnum = 4
+        historical_revision.status = "Published"
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            self.revision,
+            historical_revision,
+        ]
+        self.mock_is_bookmarked.return_value = True
+
+        story_detail(
+            self.create_request(authenticated=True),
+            story_id=10,
+            revision_num=4,
+        )
+
+        # Bookmarks belong to the story, not an individual revision.
+        self.mock_is_bookmarked.assert_called_once_with(self.user, 10)
+        context = self.mock_render.call_args.args[2]
+        self.assertIs(context["revision"], historical_revision)
+        self.assertIs(context["is_historical"], True)
+        self.assertIs(context["can_bookmark"], True)
+        self.assertIs(context["bookmarked"], True)
+
+    def test_story_detail_archived_bookmark(self):
+        """Allow authenticated users to bookmark archived stories"""
+        self.story.status = "Archived"
+        self.mock_is_bookmarked.return_value = True
+
+        story_detail(
+            self.create_request(authenticated=True),
+            story_id=10,
+        )
+
+        self.mock_is_bookmarked.assert_called_once_with(self.user, 10)
+        context = self.mock_render.call_args.args[2]
+        self.assertIs(context["can_bookmark"], True)
+        self.assertIs(context["bookmarked"], True)
+
+        
 
 class StoryHistoryViewTests(SimpleTestCase):
     """Test public access to published story revision history."""

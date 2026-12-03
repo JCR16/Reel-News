@@ -277,3 +277,28 @@ body.detail-page {
     outline: 2px solid #ffb3b9;
     outline-offset: 4px;
 }
+
+/* ---------------------------------------------------------
+   Story Bookmark Layout
+   --------------------------------------------------------- */
+
+/* Arrange the headline and bookmark button horizontally. */
+.story-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 24px 0 8px;
+}
+
+/* Allow the headline to occupy the available space. */
+.story-heading h1 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+/* Prevent the bookmark button from shrinking beside long headlines. */
+.story-heading .bookmark-button {
+    flex-shrink: 0;
+}

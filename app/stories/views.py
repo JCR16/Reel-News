@@ -1,7 +1,7 @@
 
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
-from accounts.services.bookmark_manager import get_bookmarks
+from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 def feed(request):
     # Only published stories with a published revision
@@ -115,12 +115,23 @@ def story_detail(request, story_id, revision_num=None):
         "articleid__publisherid",
     ).order_by("articleid_id")
 
+    # Only authenticated users can bookmark stories.
+    can_bookmark = request.user.is_authenticated
+
+    # Determine whether the current user has bookmarked this story.
+    bookmarked = False
+
+    if can_bookmark:
+        bookmarked = is_bookmarked(request.user, story.storyid)
+
     return render(request, "stories/detail.html", {
         "story": story,
         "revision": revision,
         "sources": sources,
         "is_historical": is_historical,
         "version_num": version_num,
+        "can_bookmark": can_bookmark,
+        "bookmarked": bookmarked,
     })
 
 

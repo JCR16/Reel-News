@@ -3,7 +3,8 @@
  *
  * Developed by: Reel News team
  * Description: Handles bookmark toggling through Django
- * endpoints without requiring a page refresh.
+ * endpoints without requiring a page refresh. Synchronizes
+ * bookmark states when returning to cached pages.
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -15,10 +16,62 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
-    // Retrieve the CSRF token from the existing logout form.
+    // Retrieve the CSRF token provided by the page.
     const csrfToken = document.querySelector(
         'input[name="csrfmiddlewaretoken"]'
     ).value;
+
+    // Synchronize bookmark states when returning to a cached page.
+    window.addEventListener("pageshow", async (event) => {
+        // Freshly loaded pages already contain the current bookmark state.
+        if (!event.persisted) {
+            return;
+        }
+
+        // Refresh the bookmark state of each button.
+        await Promise.all(Array.from(buttons, async (button) => {
+            // Prevent interactions while retrieving the current state.
+            button.disabled = true;
+
+            try {
+                // Retrieve the current bookmark status from Django.
+                const response = await fetch(button.dataset.statusUrl, {
+                    method: "GET",
+                    headers: {
+                        "Accept": "application/json",
+                    },
+                    credentials: "same-origin",
+                    cache: "no-store",
+                });
+
+                // Ensure the backend successfully processed the request.
+                if (!response.ok) {
+                    throw new Error(`Request failed: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Verify that the response contains a valid bookmark state.
+                if (typeof data.bookmarked !== "boolean") {
+                    throw new Error("Invalid bookmark response.");
+                }
+
+                // Synchronize the button with the confirmed backend state.
+                button.setAttribute(
+                    "aria-pressed",
+                    String(data.bookmarked)
+                );
+
+            } catch (error) {
+                // Preserve the existing state if synchronization fails.
+                console.error("Bookmark synchronization failed:", error);
+
+            } finally {
+                // Re-enable the button after synchronization finishes.
+                button.disabled = false;
+            }
+        }));
+    });
 
     // Attach a click handler to each bookmark button.
     buttons.forEach((button) => {
@@ -61,7 +114,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 // Update the button using the confirmed backend state.
                 // CSS automatically updates the icon's appearance.
-                button.setAttribute("aria-pressed", String(data.bookmarked));
+                button.setAttribute(
+                    "aria-pressed",
+                    String(data.bookmarked)
+                );
 
             } catch (error) {
                 // Preserve the previous bookmark state if the request fails.
