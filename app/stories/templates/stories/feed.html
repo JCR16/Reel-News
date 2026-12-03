@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
+    <!-- Feed navigation JavaScript -->
+    <script src="{% static 'stories/js/feed-navigation.js' %}" defer></script>
+
 </head>
 
 <body>
@@ -37,11 +40,13 @@
             {% if story.image %}
                 <section
                     class="article-card"
+                    data-story-id="{{ story.id }}"
                     style="background-image: url('{{ story.image|escape }}'), url('https://images.unsplash.com/photo-1603484477859-abe6a73f9366?w=1200');"
                 >
                 {% else %}
                 <section
                     class="article-card"
+                    data-story-id="{{ story.id }}"
                     style="background-image: url('https://images.unsplash.com/photo-1603484477859-abe6a73f9366?w=1200');"
                 >
                 {% endif %}
@@ -99,7 +104,37 @@
 
         </div>
     </section>
-    
+
+    <!-- Resume reading prompt, hidden until needed. -->
+    <div id="resume-reading-prompt"
+         class="resume-reading-prompt"
+         hidden>
+
+        <div class="resume-reading-header">
+            <span>Continue where you left off</span>
+
+            <!-- Dismiss the prompt without restoring the position. -->
+            <button
+                type="button"
+                id="dismiss-resume-reading"
+                class="resume-reading-dismiss"
+                aria-label="Dismiss resume reading prompt"
+            >
+                &times;
+            </button>
+        </div>
+
+        <!-- Restore the previously viewed story. -->
+        <button
+            type="button"
+            id="resume-reading"
+            class="resume-reading-button"
+        >
+            Resume Reading ↓
+        </button>
+
+    </div>
+
 </body>
 
 </html>

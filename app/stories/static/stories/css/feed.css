@@ -227,3 +227,67 @@
   opacity: 0.5;
   cursor: wait;
 }
+
+/* Resume reading prompt */
+.resume-reading-prompt {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+
+    width: max-content;
+    max-width: calc(100% - 32px);
+    padding: 12px 16px;
+
+    background: rgba(20, 20, 20, 0.95);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+/* Ensure the prompt remains hidden until needed. */
+.resume-reading-prompt[hidden] {
+    display: none;
+}
+
+/* Align the prompt title and dismiss button. */
+.resume-reading-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    font-size: 14px;
+}
+
+/* Dismiss button */
+.resume-reading-dismiss {
+    background: none;
+    border: none;
+    color: #aaa;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.resume-reading-dismiss:hover {
+    color: white;
+}
+
+/* Resume reading button */
+.resume-reading-button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 10px;
+
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.resume-reading-button:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
