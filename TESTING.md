@@ -2,7 +2,9 @@
 
 ## Overview
 
-Reel News uses Django's testing framework to verify story management, editorial workflows, bookmarking, public story visibility, and published revision history.
+Reel News uses Django's testing framework to verify story management,
+editorial workflows, bookmarking, public story visibility, published
+revision history, and bookmark state across feed and story detail views.
 
 The unit tests use mocked database queries and external services, allowing them to run without connecting to PostgreSQL or making Gemini API requests.
 
@@ -72,7 +74,7 @@ app/
 | `test_story_deletion.py` | Deletion eligibility, related records, and orphaned articles |
 | `test_story_manager.py` | Story creation, revision generation, article linking, framing classification integration, and regeneration |
 | `test_story_publication.py` | Revision approval, rejection, and review feedback |
-| `test_views.py` | Public story visibility, revision selection, published revision history, public version numbering, sources, bookmarks, and URL routing |
+| `test_views.py` | Public story visibility, feed rendering, source article retrieval, historical revisions, bookmark state, authentication-dependent bookmark eligibility, and URL routing. |
 
 ## Testing Approach
 
@@ -95,8 +97,8 @@ Example output:
 ```text
 Test Results Summary
 --------------------
-Test methods executed: 210
-Passed: 210
+Test methods executed: 215
+Passed: 215
 Failure reports: 0
 Error reports: 0
 Skipped: 0
@@ -127,6 +129,8 @@ The current test suite focuses on isolated unit testing. It does not verify:
 - Live Gemini API responses
 - Accuracy and consistency of AI-generated article framing classifications
 - Middleware, CSRF enforcement, or session persistence
-- Browser interactions and frontend rendering
+- Automated browser interactions, JavaScript execution, and frontend rendering
 
-Integration and end-to-end testing should be performed separately from the unit test suite.
+Frontend interactions are currently verified through manual browser
+testing. Automated integration and end-to-end testing should be
+performed separately from the unit test suite.

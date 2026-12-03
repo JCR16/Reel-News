@@ -70,6 +70,7 @@
                             data-story-id="{{ story.id }}"
                             data-add-url="{% url 'add_bookmark' story.id %}"
                             data-remove-url="{% url 'remove_bookmark' story.id %}"
+                            data-status-url="{% url 'bookmark_status' story.id %}"
                             aria-pressed="{{ story.bookmarked|yesno:'true,false' }}"
                             aria-label="Bookmark story"
                             title="Toggle bookmark"
