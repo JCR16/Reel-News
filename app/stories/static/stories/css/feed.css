@@ -67,6 +67,8 @@
   scroll-snap-align: start;
   scroll-snap-stop: always;
 
+  border-left: 3px solid #ffffff;
+  border-right: 3px solid #ffffff;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
