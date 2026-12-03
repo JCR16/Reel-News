@@ -100,7 +100,7 @@
   max-width: 750px;
   width: 100%;
   margin-inline: auto;
-  padding: 60px 40px 0;
+  padding: clamp(32px, 7vh, 60px) clamp(16px, 4vw, 40px) 0;
   color: white;
   text-align: center;
 }
@@ -115,7 +115,7 @@
   color: #fff;
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
   font-weight: 700;
-  font-size: clamp(26px, 5vw, 38px);
+  font-size: clamp(22px, min(5vw, 5vh), 38px);
   line-height: 1.2;
   letter-spacing: -0.01em;
   margin: 0 0 20px;
@@ -129,7 +129,7 @@
   border-radius: 16px;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
-  font-size: clamp(16px, 2.4vw, 19px);
+  font-size: clamp(13px, min(2.3vw, 2.3vh), 21px);
   line-height: 1.6;
   max-width: 60ch;
   margin-inline: auto;
@@ -149,7 +149,7 @@
 }
 
 .summary-toggle:hover {
-  color: #e63946;
+  color: #0866d9;
 }
 
 .summary-toggle:focus-visible {
@@ -177,14 +177,23 @@
 }
 
 .category {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 33px;
   background: #0866d9;
   padding: 7px 12px;
   border-radius: 5px;
-  margin-bottom: 15px;
+  margin-bottom: 0;
+  color: #fff;
   font-size: 13px;
-  font-weight: bold;
+  font-weight: 700;
+  text-decoration: none;
   text-transform: uppercase;
+}
+
+.sources-link:visited {
+  color: #fff;
 }
 
 @media (max-width: 360px) {
@@ -193,11 +202,11 @@
   }
 
   .article-text {
-    padding: 48px 24px 0;
+    padding: clamp(28px, 6vh, 48px) 24px 0;
   }
 
   .article-text h1 {
-    font-size: clamp(28px, 8vw, 36px);
+    font-size: clamp(22px, min(8vw, 5vh), 36px);
   }
 }
 

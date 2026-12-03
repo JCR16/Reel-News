@@ -71,7 +71,7 @@
 /* Link to the full revision detail page. */
 .story-history .revision-link {
     display: inline-block;
-    color: #ffb3b9;
+    color: #0866d9;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -83,7 +83,7 @@
 
 /* Provide visible keyboard navigation feedback. */
 .story-history a:focus-visible {
-    outline: 2px solid #ffb3b9;
+    outline: 2px solid #0866d9;
     outline-offset: 4px;
     border-radius: 2px;
 }

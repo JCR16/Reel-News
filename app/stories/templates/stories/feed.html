@@ -8,7 +8,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     <title>Reel News</title>
 
     <!-- Reel News CSS -->
@@ -94,10 +94,11 @@
                 </div>
 
                 <div class="article-action">
-                    <a href="{% url 'story_detail' story.id %}" class="sources-link">
-                        <button type="button" style="cursor: pointer; height: 33px; background: none; border: none;">
-                            <span class="category">Read More</span>
-                        </button>
+                    <a
+                        href="{% url 'story_detail' story.id %}"
+                        class="sources-link category"
+                    >
+                        Read More
                     </a>
 
                     <!-- Only display the bookmark button for eligible stories -->
