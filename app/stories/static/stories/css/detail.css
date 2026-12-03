@@ -5,13 +5,28 @@ body.detail-page {
   height: auto;
   min-height: 100vh;
   overflow-y: auto;
+  background-color: #0f1528;
 }
 
 .story-detail {
+  position: relative;
+  isolation: isolate;
   max-width: 800px;
   margin: 0 auto;
   padding: 32px 20px 64px;
   color: #f3f4f6;
+}
+
+.story-detail::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  background: #132f4d;
 }
 
 .detail-lower-background {
