@@ -183,6 +183,39 @@ if (feed) {
         return navigation?.type === "reload";
     }
 
+    // Dismiss the resume prompt when the user reaches the
+    // third story or their previously viewed story.
+    feed.addEventListener("scroll", () => {
+        // Only check while the prompt is active.
+        if (!resumePosition) {
+            return;
+        }
+
+        // Find the story that the resume button would jump to.
+        const resumeCard = findStoryCard(resumePosition.storyId);
+
+        // Dismiss if the user has reached or passed that story.
+        if (resumeCard && feed.scrollTop >= getCardTop(resumeCard) - 5) {
+            hideResumePrompt();
+            return;
+        }
+
+        const cards = feed.querySelectorAll(".article-card[data-story-id]");
+
+        // Ensure the feed contains at least three stories.
+        if (cards.length < 3) {
+            return;
+        }
+
+        // Retrieve the position of the third story.
+        const thirdStoryTop = getCardTop(cards[2]);
+
+        // Dismiss once the user reaches the third story.
+        if (feed.scrollTop >= thirdStoryTop - 5) {
+            hideResumePrompt();
+        }
+    }, { passive: true });
+
     // Track the currently visible story in the feed.
     const readingObserver = new IntersectionObserver(
         (entries) => {
