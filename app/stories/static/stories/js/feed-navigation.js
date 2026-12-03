@@ -87,7 +87,10 @@ if (feed) {
             }
 
             // Capture the user's current reading position.
-            const position = getStoryPosition(card);
+            const position = {
+                ...getStoryPosition(card),
+                returnRequested: false
+            };
 
             // Save the temporary navigation position.
             sessionStorage.setItem(
@@ -97,19 +100,42 @@ if (feed) {
         });
     });
 
-    // Restore the feed position when returning from a story.
-    function restoreFeedPosition() {
+    // Restore the feed position when intentionally returning from a story.
+    function restoreFeedPosition(event) {
         const savedPosition = sessionStorage.getItem(feedPositionKey);
 
         if (!savedPosition) {
             return;
         }
 
-        // Remove the saved position so it is only used once.
+        // Remove the temporary position so it cannot be reused.
         sessionStorage.removeItem(feedPositionKey);
 
+        const position = JSON.parse(savedPosition);
+
+        // Determine how the user arrived at the feed.
+        const navigation = performance.getEntriesByType("navigation")[0];
+
+        // Detect browser history navigation, including cached pages.
+        const isHistoryNavigation =
+            event.persisted || navigation?.type === "back_forward";
+
+        // Detect an intentional return using the Back to Feed link.
+        const isRequestedReturn =
+            position.returnRequested === true;
+
+        // Never automatically restore a position after refreshing.
+        if (!event.persisted && isPageRefresh()) {
+            return;
+        }
+
+        // Ignore temporary positions during unrelated feed visits.
+        if (!isHistoryNavigation && !isRequestedReturn) {
+            return;
+        }
+
         // Restore the previously captured position.
-        restoreStoryPosition(JSON.parse(savedPosition));
+        restoreStoryPosition(position);
     }
 
     // Determine whether the resume reading prompt should appear.
@@ -255,7 +281,7 @@ if (feed) {
         }
 
         // Restore the position when returning from a story.
-        restoreFeedPosition();
+        restoreFeedPosition(event);
 
         // Begin observing all valid story cards.
         feed.querySelectorAll(".article-card[data-story-id]")
