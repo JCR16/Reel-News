@@ -104,6 +104,12 @@
 }
 
 .article-text h1 {
+  display: inline-block;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.45);
   color: #fff;
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
   font-weight: 700;
@@ -112,16 +118,20 @@
   letter-spacing: -0.01em;
   margin: 0 0 20px;
   text-wrap: balance;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 
 .article-text p {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
   font-size: clamp(16px, 2.4vw, 19px);
   line-height: 1.6;
   max-width: 60ch;
   margin-inline: auto;
   text-wrap: pretty;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 .article-action {
