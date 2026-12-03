@@ -166,9 +166,12 @@ if (feed) {
             return;
         }
 
-        // Do not display the prompt if the saved position
-        // is already at the beginning of the feed.
-        if (getCardTop(card) + position.offset <= 1) {
+        // Retrieve the first valid story in the feed.
+        const firstCard = feed.querySelector(".article-card[data-story-id]");
+
+        // Do not offer to resume reading if the reader
+        // was already viewing the first story.
+        if (card === firstCard || getCardTop(card) + position.offset <= 1) {
             return;
         }
 
