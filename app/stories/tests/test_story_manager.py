@@ -540,6 +540,12 @@ class StoryGenerationTests(SimpleTestCase):
             },
         ]
 
+        # Expected article data after framing classification.
+        self.classified_articles = [
+            {**article, "bias_label": "Center"}
+            for article in self.articles
+        ]
+
         # Simulate Gemini's generated response.
         self.generated = {
             "headline": "Generated headline",
@@ -595,6 +601,16 @@ class StoryGenerationTests(SimpleTestCase):
         self.mock_create_story.return_value = self.story
         self.mock_create_revision.return_value = self.revision
 
+        # Mock article framing classification to avoid real
+        # database queries and external AI requests.
+        bias_patcher = patch(
+            "stories.services.story_manager.get_or_classify_article_bias",
+            return_value="Center",
+        )
+
+        self.mock_classify_bias = bias_patcher.start()
+        self.addCleanup(bias_patcher.stop)
+
     def test_generate_story(self):
         """Generate and save a new story"""
 
@@ -625,8 +641,8 @@ class StoryGenerationTests(SimpleTestCase):
         self.assertEqual(
             self.mock_link_article.call_args_list,
             [
-                call(self.story, self.revision, self.articles[0]),
-                call(self.story, self.revision, self.articles[1]),
+                call(self.story, self.revision, self.classified_articles[0]),
+                call(self.story, self.revision, self.classified_articles[1]),
             ],
         )
 
@@ -729,7 +745,7 @@ class StoryGenerationTests(SimpleTestCase):
         self.mock_link_article.assert_called_once_with(
             self.story,
             self.revision,
-            self.articles[0],
+            self.classified_articles[0],
         )
 
     def test_generation_operation_order(self):
@@ -783,12 +799,12 @@ class StoryGenerationTests(SimpleTestCase):
                 call.link_article(
                     self.story,
                     self.revision,
-                    self.articles[0],
+                    self.classified_articles[0],
                 ),
                 call.link_article(
                     self.story,
                     self.revision,
-                    self.articles[1],
+                    self.classified_articles[1],
                 ),
                 call.atomic().__exit__(None, None, None),
             ],
@@ -820,6 +836,12 @@ class RevisionGenerationTests(SimpleTestCase):
                 "text": "Additional article content.",
                 "publisher_id": 2,
             },
+        ]
+
+        # Expected article data after framing classification.
+        self.classified_articles = [
+            {**article, "bias_label": "Center"}
+            for article in self.articles
         ]
 
         # Simulate Gemini's response.
@@ -893,6 +915,16 @@ class RevisionGenerationTests(SimpleTestCase):
         self.mock_generate.return_value = self.generated
         self.mock_create_revision.return_value = self.new_revision
 
+        # Mock article framing classification to avoid real
+        # database queries and external AI requests.
+        bias_patcher = patch(
+            "stories.services.story_manager.get_or_classify_article_bias",
+            return_value="Center",
+        )
+
+        self.mock_classify_bias = bias_patcher.start()
+        self.addCleanup(bias_patcher.stop)
+
     def assert_no_revision_writes(self):
         # Shared assertions for unsuccessful generation attempts.
         self.mock_create_revision.assert_not_called()
@@ -962,12 +994,12 @@ class RevisionGenerationTests(SimpleTestCase):
                 call(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[0],
+                    self.classified_articles[0],
                 ),
                 call(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[1],
+                    self.classified_articles[1],
                 ),
             ],
         )
@@ -1177,7 +1209,7 @@ class RevisionGenerationTests(SimpleTestCase):
         self.mock_link_article.assert_called_once_with(
             self.locked_story,
             self.new_revision,
-            self.articles[0],
+            self.classified_articles[0],
         )
 
         # Cleanup must not be scheduled after a failed operation.
@@ -1288,12 +1320,12 @@ class RevisionGenerationTests(SimpleTestCase):
                 call.link_article(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[0],
+                    self.classified_articles[0],
                 ),
                 call.link_article(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[1],
+                    self.classified_articles[1],
                 ),
                 call.on_commit(callback),
                 call.atomic().__exit__(None, None, None),
