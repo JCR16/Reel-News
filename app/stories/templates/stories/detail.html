@@ -12,8 +12,39 @@
 <body class="detail-page">
     <main class="story-detail">
 
-        <!-- Return to the main feed -->
-        <a class="back-link" href="{% url 'feed' %}">← Back to Feed</a>
+
+        <!-- Story detail navigation -->
+        <nav class="detail-navigation" aria-label="Story navigation">
+
+            <!-- Return to the main feed. -->
+            <a class="back-link" href="{% url 'feed' %}">
+                ← Back to Feed
+            </a>
+
+            <!-- Open the story's published revision history. -->
+            <a class="history-button"
+            href="{% url 'story_history' story.storyid %}">
+                Story History
+            </a>
+
+        </nav>
+
+        <!-- Notify the user when viewing an older published revision. -->
+        {% if is_historical %}
+        <div class="historical-notice">
+            <strong>Viewing a previous version</strong>
+
+            <p>
+                You are viewing version {{ version_num }}
+                of this story. A newer published version is available.
+            </p>
+
+            <a href="{% url 'story_detail' story.storyid %}">
+                View Latest Version →
+            </a>
+        </div>
+        {% endif %}
+
 
         <!-- Story information -->
         <article>
@@ -22,21 +53,25 @@
             {% endif %}
 
             <h1>{{ revision.headline }}</h1>
-            <p class="story-meta">Status: {{ story.status }}</p>
+
+            <p class="story-meta">
+                Version {{ version_num }}
+
+                {% if not is_historical %}
+                    · Latest version
+                {% endif %}
+
+                · Created {{ revision.datecreated|date:"F j, Y, g:i A" }}
+
+                {% if story.status == "Archived" %}
+                    · Archived
+                {% endif %}
+            </p>
 
             <!-- Existing summary -->
             <section>
                 <h2>Summary</h2>
                 <p>{{ revision.summary }}</p>
-            </section>
-
-            <!-- Future detailed summary -->
-            <section>
-                <h2>Full Summary</h2>
-                <p class="placeholder">
-                    A more detailed summary of this story
-                    will appear here.
-                </p>
             </section>
 
             <div class="detail-lower-background">
@@ -86,14 +121,14 @@
                     {% endif %}
                 </section>
 
-                <!-- Future related images -->
+                <!-- Future related images
                 <section>
                     <h2>Related Images</h2>
                     <p class="placeholder">
                         Additional images related to this story
                         will appear here.
                     </p>
-                </section>
+                </section> -->
 
                 <!-- Future political analysis -->
                 <section>

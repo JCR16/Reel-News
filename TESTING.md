@@ -2,7 +2,7 @@
 
 ## Overview
 
-Reel News uses Django's testing framework to verify story management, editorial workflows, bookmarking, and story views.
+Reel News uses Django's testing framework to verify story management, editorial workflows, bookmarking, public story visibility, and published revision history.
 
 The unit tests use mocked database queries and external services, allowing them to run without connecting to PostgreSQL or making Gemini API requests.
 
@@ -70,9 +70,9 @@ app/
 | `test_story_archiving.py` | Story archiving and restoration |
 | `test_story_admin.py` | Admin fieldsets, revision headings, feedback visibility, and editing restrictions |
 | `test_story_deletion.py` | Deletion eligibility, related records, and orphaned articles |
-| `test_story_manager.py` | Story creation, revision generation, article linking, and regeneration |
+| `test_story_manager.py` | Story creation, revision generation, article linking, framing classification integration, and regeneration |
 | `test_story_publication.py` | Revision approval, rejection, and review feedback |
-| `test_views.py` | Public story visibility, revision selection, sources, bookmarks, and URL routing |
+| `test_views.py` | Public story visibility, revision selection, published revision history, public version numbering, sources, bookmarks, and URL routing |
 
 ## Testing Approach
 
@@ -95,13 +95,13 @@ Example output:
 ```text
 Test Results Summary
 --------------------
-Test methods executed: 162
-Passed: 162
+Test methods executed: 210
+Passed: 210
 Failure reports: 0
 Error reports: 0
 Skipped: 0
 
-Subtests passed: 74
+Subtests passed: 101
 Subtests failed or errored: 0
 ```
 
@@ -125,6 +125,7 @@ The current test suite focuses on isolated unit testing. It does not verify:
 - Actual PostgreSQL queries, constraints, or persistence
 - Transaction rollback and concurrent database operations
 - Live Gemini API responses
+- Accuracy and consistency of AI-generated article framing classifications
 - Middleware, CSRF enforcement, or session persistence
 - Browser interactions and frontend rendering
 

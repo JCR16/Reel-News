@@ -6,7 +6,7 @@ from django.http import Http404
 from django.urls import reverse, resolve
 
 from stories.models import Story, StoryRevision
-from stories.views import feed, story_detail
+from stories.views import feed, story_detail, story_history
 
 User = get_user_model()
 
@@ -693,6 +693,13 @@ class StoryDetailViewTests(SimpleTestCase):
             self.revision,
         ]
 
+        # Mock the public version number calculation.
+        self.mock_revision_filter = self.start_patch(
+            "StoryRevision.objects.filter"
+        )
+
+        self.mock_revision_filter.return_value.count.return_value = 1
+
         # Mock source article retrieval.
         self.mock_source_filter = self.start_patch(
             "RevisionArticle.objects.filter"
@@ -796,6 +803,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "is_historical": False,
+                "version_num": 1,
             },
         )
 
@@ -823,6 +832,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "is_historical": False,
+                "version_num": 1,
             },
         )
 
@@ -917,6 +928,8 @@ class StoryDetailViewTests(SimpleTestCase):
                         "story": self.story,
                         "revision": self.revision,
                         "sources": [],
+                        "is_historical": False,
+                        "version_num": 1,
                     },
                 )
 
@@ -1006,6 +1019,8 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": sources,
+                "is_historical": False,
+                "version_num": 1,
             },
         )
 
@@ -1098,6 +1113,534 @@ class StoryDetailViewTests(SimpleTestCase):
 
 
 
+    # ---------------------------------------------------------
+    # Historical Revision Tests
+    # ---------------------------------------------------------
+
+    def test_story_detail_historical_revision(self):
+        """Display a historical revision and its associated sources"""
+
+        # The latest published revision is revision 7.
+        self.story.currentrevisionnum = 8
+        self.story.publishedrevisionnum = 7
+        self.revision.revisionnum = 7
+
+        # Create an older published revision.
+        historical_revision = MagicMock(spec=StoryRevision)
+        historical_revision.revisionnum = 4
+        historical_revision.status = "Published"
+        historical_revision.headline = "Historical headline"
+        historical_revision.summary = "Historical summary."
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            self.revision,
+            historical_revision,
+        ]
+
+        # Revision 4 represents the second published version.
+        self.mock_revision_filter.return_value.count.return_value = 2
+
+        sources = [
+            self.create_source(
+                "Historical article",
+                "https://example.com/historical",
+                "Historical Publisher",
+                "Center",
+            ),
+        ]
+
+        self.mock_order_by.return_value = sources
+
+        request = self.create_request()
+
+        response = story_detail(
+            request,
+            story_id=10,
+            revision_num=4,
+        )
+
+        # Verify both the latest and historical revision lookups.
+        self.assert_story_lookup()
+        self.assert_revision_lookup(revision_num=7)
+        self.assert_revision_lookup(revision_num=4)
+
+        self.assertEqual(self.mock_get_object.call_count, 3)
+
+        # Sources must belong to the historical revision.
+        self.mock_source_filter.assert_called_once_with(
+            storyid_id=10,
+            revisionnum=4,
+        )
+
+        self.mock_render.assert_called_once_with(
+            request,
+            "stories/detail.html",
+            {
+                "story": self.story,
+                "revision": historical_revision,
+                "sources": sources,
+                "is_historical": True,
+                "version_num": 2,
+            },
+        )
+
+        self.assertIs(response, self.mock_render.return_value)
+
+    def test_story_detail_explicit_latest_revision(self):
+        """Treat an explicitly requested latest revision as current"""
+
+        self.story.publishedrevisionnum = 5
+        self.revision.revisionnum = 5
+
+        self.mock_revision_filter.return_value.count.return_value = 3
+
+        story_detail(
+            self.create_request(),
+            story_id=10,
+            revision_num=5,
+        )
+
+        # The latest revision should not be retrieved twice.
+        self.assertEqual(self.mock_get_object.call_count, 2)
+
+        self.assert_revision_lookup(revision_num=5)
+
+        context = self.mock_render.call_args.args[2]
+
+        self.assertIs(context["revision"], self.revision)
+        self.assertFalse(context["is_historical"])
+        self.assertEqual(context["version_num"], 3)
+
+    def test_story_detail_public_version_number(self):
+        """Count only published revisions through the selected revision"""
+
+        self.story.publishedrevisionnum = 7
+        self.revision.revisionnum = 7
+
+        # Simulate three published revisions among seven revisions.
+        self.mock_revision_filter.return_value.count.return_value = 3
+
+        story_detail(
+            self.create_request(),
+            story_id=10,
+        )
+
+        # Verify unpublished and later revisions are excluded.
+        self.mock_revision_filter.assert_called_once_with(
+            storyid_id=10,
+            status="Published",
+            revisionnum__lte=7,
+        )
+
+        self.mock_revision_filter.return_value.count.assert_called_once_with()
+
+        context = self.mock_render.call_args.args[2]
+
+        self.assertEqual(context["version_num"], 3)
+        self.assertFalse(context["is_historical"])
+
+    def test_story_detail_unavailable_historical_revision(self):
+        """Reject historical revisions that are not publicly available"""
+
+        self.story.publishedrevisionnum = 7
+        self.revision.revisionnum = 7
+
+        # Simulate revisions that fail the public lookup.
+        for revision_num, reason in (
+            (2, "Draft"),
+            (4, "Rejected"),
+            (999, "Nonexistent"),
+        ):
+            with self.subTest(reason=reason):
+                self.mock_get_object.reset_mock()
+
+                self.mock_get_object.side_effect = [
+                    self.story,
+                    self.revision,
+                    Http404("Published revision not found."),
+                ]
+
+                with self.assertRaises(Http404):
+                    story_detail(
+                        self.create_request(),
+                        story_id=10,
+                        revision_num=revision_num,
+                    )
+
+                # The requested revision must have Published status.
+                self.assert_revision_lookup(
+                    revision_num=revision_num,
+                )
+
+                self.assertEqual(
+                    self.mock_get_object.call_count,
+                    3,
+                )
+
+                # Unavailable revisions must not expose any content.
+                self.mock_revision_filter.assert_not_called()
+                self.mock_source_filter.assert_not_called()
+                self.mock_render.assert_not_called()
+
+    def test_story_detail_historical_invalid_published_pointer(self):
+        """Reject historical access when the published pointer is invalid"""
+
+        self.story.publishedrevisionnum = 7
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            Http404("Published revision not found."),
+        ]
+
+        with self.assertRaises(Http404):
+            story_detail(
+                self.create_request(),
+                story_id=10,
+                revision_num=4,
+            )
+
+        # Historical retrieval must not occur if the latest
+        # published revision cannot be verified.
+        self.assert_revision_lookup(revision_num=7)
+
+        self.assertEqual(self.mock_get_object.call_count, 2)
+
+        self.mock_revision_filter.assert_not_called()
+        self.mock_source_filter.assert_not_called()
+        self.mock_render.assert_not_called()
+
+    def test_story_detail_archived_historical_revision(self):
+        """Allow historical revision access for archived stories"""
+
+        self.story.status = "Archived"
+        self.story.publishedrevisionnum = 5
+        self.revision.revisionnum = 5
+
+        historical_revision = MagicMock(spec=StoryRevision)
+        historical_revision.revisionnum = 2
+        historical_revision.status = "Published"
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            self.revision,
+            historical_revision,
+        ]
+
+        story_detail(
+            self.create_request(),
+            story_id=10,
+            revision_num=2,
+        )
+
+        self.assert_story_lookup()
+        self.assert_revision_lookup(revision_num=5)
+        self.assert_revision_lookup(revision_num=2)
+
+        context = self.mock_render.call_args.args[2]
+
+        self.assertIs(context["story"], self.story)
+        self.assertIs(context["revision"], historical_revision)
+        self.assertTrue(context["is_historical"])
+        self.assertEqual(context["version_num"], 1)
+
+
+
+class StoryHistoryViewTests(SimpleTestCase):
+    """Test public access to published story revision history."""
+
+    def start_patch(self, target):
+        """Start a patch and automatically clean it up after testing."""
+        patcher = patch(f"stories.views.{target}")
+        mocked = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mocked
+
+    def setUp(self):
+        self.factory = RequestFactory()
+
+        # Create a published story with a newer working revision.
+        self.story = MagicMock(spec=Story)
+        self.story.storyid = 10
+        self.story.status = "Published"
+        self.story.currentrevisionnum = 8
+        self.story.publishedrevisionnum = 7
+
+        # Simulate three published revisions with gaps between them.
+        # The missing revision numbers represent unpublished revisions.
+        self.revision_1 = self.create_revision(1)
+        self.revision_4 = self.create_revision(4)
+        self.revision_7 = self.create_revision(7)
+
+        self.revisions = [
+            self.revision_1,
+            self.revision_4,
+            self.revision_7,
+        ]
+
+        # Mock retrieval of the story and its published revision.
+        self.mock_get_object = self.start_patch(
+            "get_object_or_404"
+        )
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            self.revision_7,
+        ]
+
+        # Mock retrieval of the published revision history.
+        self.mock_revision_filter = self.start_patch(
+            "StoryRevision.objects.filter"
+        )
+
+        self.mock_order_by = (
+            self.mock_revision_filter.return_value.order_by
+        )
+
+        self.mock_order_by.return_value = self.revisions
+
+        # Mock template rendering.
+        self.mock_render = self.start_patch("render")
+
+    def create_revision(self, revision_num):
+        """Create a mock published story revision."""
+        revision = MagicMock(spec=StoryRevision)
+        revision.revisionnum = revision_num
+        revision.status = "Published"
+        revision.headline = f"Revision {revision_num} headline"
+        revision.summary = f"Revision {revision_num} summary."
+
+        return revision
+
+    def create_request(self):
+        """Create a request to the public story history page."""
+        return self.factory.get(
+            reverse("story_history", args=[10])
+        )
+
+    def assert_story_lookup(self):
+        """Verify the public story visibility requirements."""
+        self.mock_get_object.assert_any_call(
+            Story,
+            storyid=10,
+            status__in=("Published", "Archived"),
+            publishedrevisionnum__isnull=False,
+        )
+
+    def assert_published_revision_lookup(self):
+        """Verify retrieval of the currently published revision."""
+        self.mock_get_object.assert_any_call(
+            StoryRevision,
+            storyid_id=10,
+            revisionnum=self.story.publishedrevisionnum,
+            status="Published",
+        )
+
+    def test_story_history_success(self):
+        """Render the published revision history successfully"""
+
+        request = self.create_request()
+
+        response = story_history(request, story_id=10)
+
+        self.assert_story_lookup()
+        self.assert_published_revision_lookup()
+
+        self.assertEqual(self.mock_get_object.call_count, 2)
+
+        self.mock_render.assert_called_once_with(
+            request,
+            "stories/history.html",
+            {
+                "story": self.story,
+                "revisions": [
+                    self.revision_7,
+                    self.revision_4,
+                    self.revision_1,
+                ],
+            },
+        )
+
+        self.assertIs(response, self.mock_render.return_value)
+
+    def test_story_history_published_revision_filter(self):
+        """Retrieve only published revisions belonging to the story"""
+
+        story_history(self.create_request(), story_id=10)
+
+        self.mock_revision_filter.assert_called_once_with(
+            storyid_id=10,
+            status="Published",
+        )
+
+        # Revisions must initially be retrieved in ascending order
+        # so public version numbers can be assigned correctly.
+        self.mock_order_by.assert_called_once_with("revisionnum")
+
+    def test_story_history_public_version_numbers(self):
+        """Assign consecutive public version numbers without gaps"""
+
+        story_history(self.create_request(), story_id=10)
+
+        for revision, expected_version in (
+            (self.revision_1, 1),
+            (self.revision_4, 2),
+            (self.revision_7, 3),
+        ):
+            with self.subTest(
+                revision_num=revision.revisionnum
+            ):
+                self.assertEqual(
+                    revision.version_num,
+                    expected_version,
+                )
+
+        # Internal revision identifiers must remain unchanged.
+        self.assertEqual(self.revision_1.revisionnum, 1)
+        self.assertEqual(self.revision_4.revisionnum, 4)
+        self.assertEqual(self.revision_7.revisionnum, 7)
+
+    def test_story_history_newest_version_first(self):
+        """Display published versions from newest to oldest"""
+
+        story_history(self.create_request(), story_id=10)
+
+        context = self.mock_render.call_args.args[2]
+        revisions = context["revisions"]
+
+        self.assertEqual(
+            [revision.revisionnum for revision in revisions],
+            [7, 4, 1],
+        )
+
+        self.assertEqual(
+            [revision.version_num for revision in revisions],
+            [3, 2, 1],
+        )
+
+        # The first displayed revision is the published version.
+        self.assertEqual(
+            revisions[0].revisionnum,
+            self.story.publishedrevisionnum,
+        )
+
+    def test_story_history_single_published_version(self):
+        """Support stories with only one published version"""
+
+        # Earlier internal revisions may have been rejected.
+        self.mock_order_by.return_value = [
+            self.revision_7,
+        ]
+
+        story_history(self.create_request(), story_id=10)
+
+        context = self.mock_render.call_args.args[2]
+        revisions = context["revisions"]
+
+        self.assertEqual(len(revisions), 1)
+        self.assertIs(revisions[0], self.revision_7)
+
+        # Internal revision 7 is the first public version.
+        self.assertEqual(revisions[0].version_num, 1)
+        self.assertEqual(revisions[0].revisionnum, 7)
+
+    def test_story_history_archived_story(self):
+        """Allow public access to archived story history"""
+
+        self.story.status = "Archived"
+
+        story_history(self.create_request(), story_id=10)
+
+        self.assert_story_lookup()
+        self.assert_published_revision_lookup()
+
+        context = self.mock_render.call_args.args[2]
+
+        self.assertIs(context["story"], self.story)
+        self.assertEqual(len(context["revisions"]), 3)
+
+    def test_story_history_public_visibility_requirements(self):
+        """Require a publicly accessible story and published pointer"""
+
+        story_history(self.create_request(), story_id=10)
+
+        # Draft and Changes Needed stories are excluded.
+        # Stories without a published revision are also excluded.
+        self.assert_story_lookup()
+
+        self.assert_published_revision_lookup()
+
+    def test_story_history_unavailable_story(self):
+        """Reject access when the public story lookup fails"""
+
+        for reason in (
+            "Nonexistent story",
+            "Draft story",
+            "Changes Needed story",
+            "Missing published pointer",
+        ):
+            with self.subTest(reason=reason):
+                self.mock_get_object.reset_mock()
+
+                self.mock_get_object.side_effect = Http404(
+                    "Public story not found."
+                )
+
+                with self.assertRaises(Http404):
+                    story_history(
+                        self.create_request(),
+                        story_id=10,
+                    )
+
+                self.assert_story_lookup()
+
+                self.assertEqual(
+                    self.mock_get_object.call_count,
+                    1,
+                )
+
+                # Do not retrieve or render private history.
+                self.mock_revision_filter.assert_not_called()
+                self.mock_render.assert_not_called()
+
+    def test_story_history_invalid_published_revision(self):
+        """Reject history access when the published pointer is invalid"""
+
+        self.mock_get_object.side_effect = [
+            self.story,
+            Http404("Published revision not found."),
+        ]
+
+        with self.assertRaises(Http404):
+            story_history(
+                self.create_request(),
+                story_id=10,
+            )
+
+        self.assert_story_lookup()
+        self.assert_published_revision_lookup()
+
+        self.assertEqual(self.mock_get_object.call_count, 2)
+
+        self.mock_revision_filter.assert_not_called()
+        self.mock_render.assert_not_called()
+
+    def test_story_history_anonymous_access(self):
+        """Allow unauthenticated users to view published history"""
+
+        request = self.create_request()
+        request.user = AnonymousUser()
+
+        response = story_history(request, story_id=10)
+
+        self.assertFalse(request.user.is_authenticated)
+
+        self.mock_render.assert_called_once()
+
+        self.assertIs(response, self.mock_render.return_value)
+
+
+
 class StoryURLTests(SimpleTestCase):
     """Story View URL Routing"""
 
@@ -1135,3 +1678,41 @@ class StoryURLTests(SimpleTestCase):
         self.assertIs(match.func, feed)
         self.assertEqual(match.url_name, "feed")
         self.assertEqual(match.kwargs, {})
+
+
+    def test_story_history_url_reverse(self):
+        """Generate the correct story history URL"""
+
+        url = reverse("story_history", args=[10])
+
+        self.assertEqual(url, "/stories/10/history/")
+
+    def test_story_history_url_resolve(self):
+        """Resolve the history URL to the correct view"""
+
+        match = resolve("/stories/10/history/")
+
+        self.assertIs(match.func, story_history)
+        self.assertEqual(match.url_name, "story_history")
+        self.assertEqual(match.kwargs, {
+            "story_id": 10,
+        })
+
+    def test_story_revision_url_reverse(self):
+        """Generate the correct historical revision URL"""
+
+        url = reverse("story_revision", args=[10, 4])
+
+        self.assertEqual(url, "/stories/10/revision/4/")
+
+    def test_story_revision_url_resolve(self):
+        """Resolve the historical revision URL to the correct view"""
+
+        match = resolve("/stories/10/revision/4/")
+
+        self.assertIs(match.func, story_detail)
+        self.assertEqual(match.url_name, "story_revision")
+        self.assertEqual(match.kwargs, {
+            "story_id": 10,
+            "revision_num": 4,
+        })

@@ -1,10 +1,33 @@
 from django.urls import path
 from . import views
 
+
+from django.urls import path
+from . import views
+
 urlpatterns = [
-    #path("", views.feed, name="feed"),
-    path("<int:story_id>/", views.story_detail, name="story_detail"),
+    # Display the latest published revision.
+    path(
+        "<int:story_id>/",
+        views.story_detail,
+        name="story_detail",
+    ),
+
+    # Display the story's published revision history.
+    path(
+        "<int:story_id>/history/",
+        views.story_history,
+        name="story_history",
+    ),
+
+    # Display a specific published revision.
+    path(
+        "<int:story_id>/revision/<int:revision_num>/",
+        views.story_detail,
+        name="story_revision",
+    ),
 ]
+
 """
 urlpatterns = [
     path("", views.feed, name="feed"),
