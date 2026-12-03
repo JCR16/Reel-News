@@ -67,6 +67,8 @@
   scroll-snap-align: start;
   scroll-snap-stop: always;
 
+  border-left: 3px solid #ffffff;
+  border-right: 3px solid #ffffff;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -104,6 +106,12 @@
 }
 
 .article-text h1 {
+  display: inline-block;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.45);
   color: #fff;
   font-family: "Playfair Display", Georgia, "Times New Roman", serif;
   font-weight: 700;
@@ -112,16 +120,46 @@
   letter-spacing: -0.01em;
   margin: 0 0 20px;
   text-wrap: balance;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 
 .article-text p {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
   font-size: clamp(16px, 2.4vw, 19px);
   line-height: 1.6;
   max-width: 60ch;
   margin-inline: auto;
   text-wrap: pretty;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.summary-toggle {
+  margin-left: 4px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.summary-toggle:hover {
+  color: #e63946;
+}
+
+.summary-toggle:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.summary-toggle[hidden] {
+  display: none;
 }
 
 .article-action {
@@ -130,6 +168,7 @@
   justify-self: center;
   position: relative;
   z-index: 1;
+  transform: translateY(20px);
 
   /* Arrange action buttons horizontally */
   display: flex;
@@ -139,7 +178,7 @@
 
 .category {
   display: inline-block;
-  background: #e63946;
+  background: #0866d9;
   padding: 7px 12px;
   border-radius: 5px;
   margin-bottom: 15px;

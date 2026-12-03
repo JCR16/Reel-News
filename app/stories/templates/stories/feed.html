@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
+    <!-- Summary expansion JavaScript -->
+    <script src="{% static 'stories/js/summary-toggle.js' %}" defer></script>
     <!-- Feed navigation JavaScript -->
     <script src="{% static 'stories/js/feed-navigation.js' %}" defer></script>
 
@@ -52,7 +54,16 @@
                 {% endif %}
                 <div class="article-text">
                     <h1>{{ story.headline }}</h1>
-                    <p>{{ story.summary }}</p>
+                    <p class="article-summary">
+                        <span class="article-summary-text">{{ story.summary }}</span>
+                        <button
+                            type="button"
+                            class="summary-toggle"
+                            aria-label="Show full summary"
+                            aria-expanded="false"
+                            hidden
+                        >...</button>
+                    </p>
                 </div>
 
                 <div class="article-action">
