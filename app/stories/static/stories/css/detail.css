@@ -186,14 +186,14 @@ body.detail-page {
 }
 
 .source-framing-badge[data-rating="Left"],
-.source-framing-badge[data-rating="Lean left"] {
+.source-framing-badge[data-rating="Lean Left"] {
   --badge-paper: #eaf3ff;
   --badge-ink: #123f85;
   --badge-icon: #0866d9;
 }
 
 .source-framing-badge[data-rating="Right"],
-.source-framing-badge[data-rating="Lean right"] {
+.source-framing-badge[data-rating="Lean Right"] {
   --badge-paper: #fff0ed;
   --badge-ink: #a4131b;
   --badge-icon: #e32636;
