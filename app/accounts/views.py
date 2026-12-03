@@ -1,5 +1,6 @@
 from django.contrib.auth import login
 from django.shortcuts import redirect, render
+from django.db import IntegrityError, transaction
 from .forms import SignUpForm
 
 from django.contrib.auth.decorators import login_required
@@ -17,12 +18,40 @@ from .services.bookmark_manager import (
 def signup(request):
     if request.method == "POST":
         form = SignUpForm(request.POST)
+
         if form.is_valid():
-            user = form.save()
-            login(request, user)
-            return redirect("feed")
+            try:
+                # Save the account within a database transaction.
+                with transaction.atomic():
+                    user = form.save()
+
+            except IntegrityError as error:
+                # Identify the database constraint that was violated.
+                constraint_name = getattr(
+                    getattr(error.__cause__, "diag", None),
+                    "constraint_name",
+                    None,
+                )
+
+                # Handle simultaneous registrations using the same email.
+                if constraint_name == "auth_user_email_unique_ci":
+                    form.add_error(
+                        "email",
+                        "An account with this email address already exists.",
+                    )
+
+                # Do not hide unrelated database errors.
+                else:
+                    raise
+
+            else:
+                # Only log in after the account is successfully saved.
+                login(request, user)
+                return redirect("feed")
+
     else:
         form = SignUpForm()
+
     return render(request, "registration/signup.html", {"form": form})
 
 @login_required
