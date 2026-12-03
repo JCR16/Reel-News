@@ -229,6 +229,11 @@
 
 .account-link:hover { background: rgba(0, 0, 0, 0.7); }
 
+.account-icon-link {
+  display: inline-flex;
+  padding: 6px;
+}
+
 /* Resume reading prompt */
 .resume-reading-prompt {
     position: fixed;
