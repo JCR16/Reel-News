@@ -1,0 +1,81 @@
+
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story History | Reel News</title>
+
+    <!-- Reuse the existing story detail styling. -->
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
+    <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
+    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}">
+</head>
+
+<body class="detail-page">
+    <main class="story-detail story-history">
+
+        <!-- Return to the currently published revision. -->
+        <a class="back-link" href="{% url 'story_detail' story.storyid %}">
+            ← Back to Latest Version
+        </a>
+
+        <h1>Story History</h1>
+
+        <p class="history-description">
+            Explore the published versions of this story.
+        </p>
+
+        <!-- Display published revisions from newest to oldest. -->
+        <div class="revision-list">
+
+            {% for revision in revisions %}
+            <article class="revision-card">
+
+                <div class="revision-header">
+                    <h2>Version {{ revision.version_num }}</h2>
+
+                    <!-- Identify the currently published revision. -->
+                    {% if revision.revisionnum == story.publishedrevisionnum %}
+                    <span class="revision-current">
+                        Latest version
+                    </span>
+                    {% endif %}
+                </div>
+
+                <!-- This is the creation date, not the publication date. -->
+                <p class="story-meta">
+                    Created: {{ revision.datecreated|date:"F j, Y, g:i A" }}
+                </p>
+
+                <!-- Display a preview of the revision's content. -->
+                <h3 class="revision-headline">
+                    {{ revision.headline }}
+                </h3>
+
+                <p class="revision-summary">
+                    {{ revision.summary|truncatewords:50 }}
+                </p>
+
+                <!-- Open the selected revision's full detail page. -->
+                <a class="revision-link"
+                href="{% url 'story_revision' story.storyid revision.revisionnum %}">
+                    View Version →
+                </a>
+
+            </article>
+
+            {% empty %}
+
+            <p class="placeholder">
+                No published revisions are available.
+            </p>
+
+            {% endfor %}
+
+        </div>
+
+    </main>
+</body>
+</html>

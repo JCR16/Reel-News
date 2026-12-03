@@ -208,3 +208,72 @@ body.detail-page {
 .source-framing-badge[data-rating="Lean left"]  { --needle-angle: -28deg; }
 .source-framing-badge[data-rating="Lean right"] { --needle-angle: 28deg; }
 .source-framing-badge[data-rating="Right"]      { --needle-angle: 52deg; }
+
+
+/* ---------------------------------------------------------
+   Story History Navigation
+   --------------------------------------------------------- */
+
+/* Position the feed link and history button on opposite sides. */
+.detail-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+/* Button linking to the published revision history. */
+.history-button {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid #ffb3b9;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s;
+}
+
+.history-button:hover {
+    background-color: rgba(255, 179, 185, 0.12);
+}
+
+/* Notice displayed when viewing a historical revision. */
+.historical-notice {
+    background-color: #0f1528;
+    border: 1px solid rgba(252, 211, 77, 0.3);
+    border-left: 4px solid #fcd34d;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 24px;
+}
+
+.historical-notice strong {
+    color: #fcd34d;
+    font-size: 16px;
+}
+
+.historical-notice p {
+    color: #c9ccd3;
+    font-size: 14px;
+    margin: 8px 0;
+}
+
+.historical-notice a {
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.historical-notice a:hover {
+    text-decoration: underline;
+}
+
+/* Visible feedback for keyboard navigation. */
+.detail-navigation a:focus-visible,
+.historical-notice a:focus-visible {
+    outline: 2px solid #ffb3b9;
+    outline-offset: 4px;
+}
