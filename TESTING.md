@@ -3,8 +3,9 @@
 ## Overview
 
 Reel News uses Django's testing framework to verify story management,
-editorial workflows, bookmarking, public story visibility, published
-revision history, and bookmark state across feed and story detail views.
+editorial workflows, account registration, bookmarking, public story
+visibility, published revision history, and bookmark state across feed
+and story detail views.
 
 The unit tests use mocked database queries and external services, allowing them to run without connecting to PostgreSQL or making Gemini API requests.
 
@@ -50,7 +51,9 @@ app/
 ├── accounts/
 │   └── tests/
 │       ├── test_bookmark_manager.py
-│       └── test_bookmark_views.py
+│       ├── test_bookmark_views.py
+│       ├── test_signup_forms.py
+│       └── test_signup_views.py
 ├── stories/
 │   └── tests/
 │       ├── test_article_cleanup.py
@@ -68,6 +71,8 @@ app/
 |---|---|
 | `test_bookmark_manager.py` | Bookmark creation, removal, status, and retrieval |
 | `test_bookmark_views.py` | Bookmark endpoints, authentication, HTTP methods, and URL routing |
+| `test_signup_forms.py` | Email requirements, normalization, and case-insensitive uniqueness validation |
+| `test_signup_views.py` | Account registration, invalid submissions, and database uniqueness conflict handling |
 | `test_article_cleanup.py` | Identification and removal of unused article text |
 | `test_story_archiving.py` | Story archiving and restoration |
 | `test_story_admin.py` | Admin fieldsets, revision headings, feedback visibility, and editing restrictions |
@@ -97,13 +102,13 @@ Example output:
 ```text
 Test Results Summary
 --------------------
-Test methods executed: 215
-Passed: 215
+Test methods executed: 227
+Passed: 227
 Failure reports: 0
 Error reports: 0
 Skipped: 0
 
-Subtests passed: 101
+Subtests passed: 110
 Subtests failed or errored: 0
 ```
 
