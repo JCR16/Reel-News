@@ -1,5 +1,13 @@
 /* Reel News - Login and Signup */
 
+html.signup-page {
+  background: #132f4d;
+}
+
+.signup-page body.auth-page {
+  height: auto;
+}
+
 body.auth-page {
   overflow-y: auto;
   display: grid;
@@ -75,11 +83,11 @@ body.auth-page {
   padding: 11px;
   border: none;
   border-radius: 6px;
-  background: #e63946;
+  background: #0866d9;
   color: #fff;
   font: inherit;
   font-weight: bold;
   cursor: pointer;
 }
 
-.auth-switch a { color: #ffb3b9; }
+.auth-switch a { color: #4496fb; }
