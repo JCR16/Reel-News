@@ -1,5 +1,5 @@
 from django import forms
-from stories.models import Story, Tag
+from stories.models import Publisher, Story, Tag
 
 class ArticleInputForm(forms.Form):
     """
@@ -22,8 +22,6 @@ class ArticleInputForm(forms.Form):
     )
 
     def __init__(self, *args, **kwargs):
-        from .models import Publisher
-
         super().__init__(*args, **kwargs)
 
         # Populate the publisher dropdown from our database.
@@ -66,6 +64,20 @@ class RevisionRejectionForm(forms.Form):
             "when regenerating the revision."
         ),
     )
+
+
+class PublisherAdminForm(forms.ModelForm):
+    class Meta:
+        model = Publisher
+        fields = "__all__"
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        if name and Publisher.objects.filter(name__iexact=name).exclude(
+            pk=self.instance.pk
+        ).exists():
+            raise forms.ValidationError("A publisher with this name already exists.")
+        return name
 
 
 class TagAdminForm(forms.ModelForm):
