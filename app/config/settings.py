@@ -193,5 +193,7 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"
 LOGOUT_REDIRECT_URL = "feed"
 
+RESEND_API_KEY = os.environ["RESEND_API_KEY"]
+
 # Use the Reel News custom test runner for readable test output
 TEST_RUNNER = "config.test_runner.ReelNewsTestRunner"
