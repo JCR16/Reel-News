@@ -103,6 +103,8 @@ class FeedViewTests(SimpleTestCase):
         revision.headline = "Test Headline"
         revision.summary = "This is a test summary."
         revision.source_count = 3
+        revision.datecreated = None
+        revision.is_updated = False
 
         # Simulate database query results.
         mock_story_filter.return_value.order_by.return_value = [
@@ -141,6 +143,8 @@ class FeedViewTests(SimpleTestCase):
                         "summary": "This is a test summary.",
                         "image": "https://example.com/image.jpg",
                         "source_count": 3,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     }
@@ -234,6 +238,8 @@ class ExpandedFeedViewTests(SimpleTestCase):
         revision.headline = headline
         revision.summary = summary
         revision.source_count = 0
+        revision.datecreated = None
+        revision.is_updated = False
 
         return revision
 
@@ -426,6 +432,8 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "summary": "First summary.",
                         "image": "https://example.com/first.jpg",
                         "source_count": 0,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },
@@ -435,6 +443,8 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "summary": "Second summary.",
                         "image": "https://example.com/second.jpg",
                         "source_count": 0,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },

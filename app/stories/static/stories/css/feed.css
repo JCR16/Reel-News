@@ -190,20 +190,60 @@
   line-height: 18px;
 }
 
-.article-card .bookmark-button {
+.article-card-controls {
   position: absolute;
   inset-inline-end: 12px;
   inset-block-end: 12px;
   z-index: 2;
-  width: 44px;
-  height: 44px;
-  border-color: rgba(255, 255, 255, 0.35);
-  border-radius: 50%;
-  background: #0b121a;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.article-card .bookmark-button:hover {
+.article-card-controls :is(.bookmark-button, .share-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: #0b121a;
+  color: #fff;
+}
+
+.share-button {
+  cursor: pointer;
+}
+
+.article-card-controls :is(.bookmark-button, .share-button):hover {
   background: #1c3146;
+}
+
+.share-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.article-share {
+  position: relative;
+  display: flex;
+}
+
+.article-share-status {
+  position: absolute;
+  inset-inline-end: calc(100% + 8px);
+  align-self: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #0b121a;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.article-share-status:empty {
+  padding: 0;
 }
 
 .category {

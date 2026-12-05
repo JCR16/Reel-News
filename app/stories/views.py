@@ -1,6 +1,6 @@
 
 from django.db import InterfaceError, OperationalError
-from django.db.models import Case, Count, OuterRef, Subquery, When
+from django.db.models import Case, Count, Exists, OuterRef, Subquery, When
 from django.db.models.functions import Coalesce, Lower, Trim
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
@@ -28,6 +28,11 @@ def _load_feed_stories(request):
         storyid_id=OuterRef("storyid_id"),
         revisionnum=OuterRef("revisionnum"),
     ).order_by().values("storyid_id").annotate(total=Count("*")).values("total")
+    earlier_publications = StoryRevision.objects.all().filter(
+        storyid_id=OuterRef("storyid_id"),
+        revisionnum__lt=OuterRef("revisionnum"),
+        status="Published",
+    )
 
     # Retrieve the authenticated user's bookmarked story IDs.
     # Anonymous users start with an empty set.
@@ -48,7 +53,10 @@ def _load_feed_stories(request):
             storyid_id=story.storyid,
             revisionnum=story.publishedrevisionnum,
             status="Published",
-        ).annotate(source_count=Coalesce(Subquery(source_counts), 0)).first()
+        ).annotate(
+            source_count=Coalesce(Subquery(source_counts), 0),
+            is_updated=Exists(earlier_publications),
+        ).first()
 
         # Skip stories without a valid published revision.
         if revision is None:
@@ -60,6 +68,8 @@ def _load_feed_stories(request):
             "summary": revision.summary,
             "image": story.imageurl,
             "source_count": revision.source_count,
+            "revision_date": revision.datecreated,
+            "is_updated": revision.is_updated,
 
             # Whether the user has already bookmarked this story.
             "bookmarked": story.storyid in bookmarked_ids,

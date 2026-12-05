@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
+    <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
     <!-- Summary expansion JavaScript -->
     <script src="{% static 'stories/js/summary-toggle.js' %}" defer></script>
     <!-- Feed navigation JavaScript -->
@@ -97,13 +98,28 @@
 
                 <div class="article-action">
                     <span class="article-source-count">
+                        {% if story.revision_date %}
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                {% if story.is_updated %}
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="M12 7v5l3 2" />
+                                {% else %}
+                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <path d="M7 3v4m10-4v4M3 10h18m-14 4h2m3 0h2m3 0h1m-11 4h2m3 0h2" />
+                                {% endif %}
+                            </svg>
+                            <span>{% if story.is_updated %}Updated {% endif %}<time datetime="{{ story.revision_date|date:'Y-m-d' }}">{{ story.revision_date|date:"M j, Y" }}</time></span>
+                            <span aria-hidden="true">·</span>
+                        {% endif %}
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                              stroke-linejoin="round" aria-hidden="true">
                             <rect x="7" y="2" width="14" height="17" rx="2" />
                             <path d="M7 6H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M11 7h6m-6 4h6m-6 4h3" />
                         </svg>
-                        {{ story.source_count }} Source{{ story.source_count|pluralize }}
+                        <span>{{ story.source_count }} Source{{ story.source_count|pluralize }}</span>
                     </span>
                     <a
                         href="{% url 'story_detail' story.id %}"
@@ -113,35 +129,52 @@
                     </a>
                 </div>
 
-                <!-- Only display the bookmark button for eligible stories -->
-                {% if story.can_bookmark %}
-                    <button
-                        type="button"
-                        class="bookmark-button"
-                        data-story-id="{{ story.id }}"
-                        data-add-url="{% url 'add_bookmark' story.id %}"
-                        data-remove-url="{% url 'remove_bookmark' story.id %}"
-                        data-status-url="{% url 'bookmark_status' story.id %}"
-                        aria-pressed="{{ story.bookmarked|yesno:'true,false' }}"
-                        aria-label="Bookmark story"
-                        title="Toggle bookmark"
-                    >
-                        <!-- Bookmark icon -->
-                        <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
+                <div class="article-card-controls">
+                    <div class="article-share">
+                        <button type="button" class="share-button" aria-label="Copy story link"
+                                title="Copy story link">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                 aria-hidden="true">
+                                <circle cx="18" cy="5" r="3" />
+                                <circle cx="6" cy="12" r="3" />
+                                <circle cx="18" cy="19" r="3" />
+                                <path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4" />
+                            </svg>
+                        </button>
+                        <span class="article-share-status" role="status"></span>
+                    </div>
+
+                    <!-- Only display the bookmark button for eligible stories -->
+                    {% if story.can_bookmark %}
+                        <button
+                            type="button"
+                            class="bookmark-button"
+                            data-story-id="{{ story.id }}"
+                            data-add-url="{% url 'add_bookmark' story.id %}"
+                            data-remove-url="{% url 'remove_bookmark' story.id %}"
+                            data-status-url="{% url 'bookmark_status' story.id %}"
+                            aria-pressed="{{ story.bookmarked|yesno:'true,false' }}"
+                            aria-label="Bookmark story"
+                            title="Toggle bookmark"
                         >
-                            <path d="M6 3H18V21L12 17L6 21Z"/>
-                        </svg>
-                    </button>
-                {% endif %}
+                            <!-- Bookmark icon -->
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M6 3H18V21L12 17L6 21Z"/>
+                            </svg>
+                        </button>
+                    {% endif %}
+                </div>
             </section>
 
             {% empty %}
