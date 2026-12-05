@@ -89,142 +89,190 @@ body.detail-page {
   font-style: italic;
 }
 
-.source-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.story-sources {
+  padding-block-start: 20px;
 }
 
-.source-list li {
-  padding: 10px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.source-publisher {
-  display: block;
-}
-
-.source-details {
+.story-sources-heading {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.story-sources-heading h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.story-sources-heading > span,
+.story-sources-intro {
+  color: #c9ccd3;
+  font-size: 14px;
+}
+
+.story-sources-intro {
+  margin-block: 10px;
+}
+
+.source-group {
+  margin-block-start: 16px;
+  --framing-color: #c8d4e1;
+}
+
+.source-group[data-rating="left"],
+.source-group[data-rating="lean left"] {
+  --framing-color: #60a5fa;
+}
+
+.source-group[data-rating="lean right"],
+.source-group[data-rating="right"] {
+  --framing-color: #ff7779;
+}
+
+.source-group[data-rating="left"]       { --needle-angle: -52deg; }
+.source-group[data-rating="lean left"]  { --needle-angle: -28deg; }
+.source-group[data-rating="lean right"] { --needle-angle: 28deg; }
+.source-group[data-rating="right"]      { --needle-angle: 52deg; }
+
+.source-group-heading,
+.source-group-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.source-group-heading {
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem 0.6rem;
-  margin-top: 0.25rem;
+  margin-block-end: 6px;
+  color: #c9ccd3;
+  font-size: 14px;
 }
 
-.source-framing-badge {
-  --badge-gold: #dfa528;
-  --badge-paper: #fff8e9;
-  --badge-ink: #253447;
-  --badge-icon: #253447;
-  --badge-shape: polygon(
-    0.6rem 0, calc(100% - 0.6rem) 0, 100% 0.6rem,
-    100% calc(100% - 0.6rem), calc(100% - 0.6rem) 100%,
-    0.6rem 100%, 0 calc(100% - 0.6rem), 0 0.6rem
-  );
-
-  display: inline-grid;
-  box-sizing: border-box;
-  inline-size: 9.5rem;
-  block-size: 2.2rem;
-  padding: 2px;
-  background: var(--badge-gold);
-  color: var(--badge-ink);
-  clip-path: var(--badge-shape);
-}
-
-.source-framing-inner {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.4rem;
-  padding-inline: 0.55rem 1.2rem;
-  background: var(--badge-paper);
-  clip-path: var(--badge-shape);
-}
-
-/* Folded corner and compact newspaper icon. */
-.source-framing-inner::after {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  inline-size: 0.65rem;
-  block-size: 0.65rem;
-  background: var(--badge-gold);
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
-  content: "";
+.source-group-heading h3 {
+  margin: 0;
+  color: var(--framing-color);
+  font-size: 16px;
 }
 
 .source-framing-icon {
   position: relative;
-  box-sizing: border-box;
-  width: 1.25rem;
-  height: 0.75rem;
-  border: 2px solid var(--badge-icon);
+  flex-shrink: 0;
+  width: 24px;
+  height: 14px;
+  border: 2px solid currentColor;
   border-bottom: 0;
-  border-radius: 1rem 1rem 0 0;
+  border-radius: 16px 16px 0 0;
 }
 
-/* Rotate the needle from the bottom center of the meter. */
+/* Pivot the needle from the bottom center of the meter. */
 .source-framing-icon::before {
   position: absolute;
   bottom: 0;
-  left: 50%;
+  left: calc(50% - 1px);
   width: 2px;
-  height: 0.48rem;
+  height: 9px;
   border-radius: 2px;
-  background: var(--badge-icon);
-  transform: translateX(-50%) rotate(var(--needle-angle, 0deg));
+  background: currentColor;
+  transform: rotate(var(--needle-angle, 0deg));
   transform-origin: center bottom;
   content: "";
 }
 
-.source-framing-copy {
+.source-view-all {
+  margin-inline-start: auto;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: #75b6ff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.source-view-all:hover {
+  text-decoration: underline;
+}
+
+.source-list {
+  --source-card-width: min(240px, 82%);
   display: grid;
-  gap: 0.1rem;
-  padding-inline-start: 0.4rem;
-  border-inline-start: 1px solid var(--badge-gold);
-  line-height: 1;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--source-card-width);
+  gap: 8px;
+  padding: 4px;
+  margin: 0 -4px;
+  overflow-x: auto;
+  scroll-padding-inline: 4px;
+  scroll-snap-type: x mandatory;
+  list-style: none;
+}
+
+.source-list.is-expanded {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fill, var(--source-card-width));
+  overflow: visible;
+  scroll-snap-type: none;
+}
+
+.source-list > li {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.source-list .source-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 150px;
+  padding: 12px;
+  border: 1px solid #3b4657;
+  border-radius: 12px;
+  background: #182132;
+  color: #e7e9ec;
+  text-decoration: none;
+}
+
+.source-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #b5c3d5;
+}
+
+.source-card-header svg {
+  flex-shrink: 0;
+}
+
+.source-publisher {
+  overflow: hidden;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.source-framing-caption {
-  font-size: 0.58rem;
-  font-weight: 700;
-  text-transform: uppercase;
+.source-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
 }
 
-.source-framing-copy strong {
-  font-size: 0.85rem;
-  font-style: italic;
+.source-card:hover .source-title,
+.source-card:focus-visible .source-title {
+  text-decoration: underline;
 }
 
-.source-framing-badge[data-rating="left"],
-.source-framing-badge[data-rating="lean left"] {
-  --badge-paper: #eaf3ff;
-  --badge-ink: #123f85;
-  --badge-icon: #0866d9;
+.source-card:focus-visible,
+.source-view-all:focus-visible {
+  outline: 2px solid #75b6ff;
+  outline-offset: 2px;
 }
-
-.source-framing-badge[data-rating="right"],
-.source-framing-badge[data-rating="lean right"] {
-  --badge-paper: #fff0ed;
-  --badge-ink: #a4131b;
-  --badge-icon: #e32636;
-}
-
-.source-framing-unclear {
-  color: #c9ccd3;
-  font-size: 0.8rem;
-  font-style: italic;
-}
-
-.source-framing-badge[data-rating="left"]       { --needle-angle: -52deg; }
-.source-framing-badge[data-rating="lean left"]  { --needle-angle: -28deg; }
-.source-framing-badge[data-rating="lean right"] { --needle-angle: 28deg; }
-.source-framing-badge[data-rating="right"]      { --needle-angle: 52deg; }
-
 
 /* ---------------------------------------------------------
    Story History Navigation
@@ -258,16 +306,19 @@ body.detail-page {
 
 /* Notice displayed when viewing a historical revision. */
 .historical-notice {
-    background-color: #0f1528;
-    border: 1px solid rgba(252, 211, 77, 0.3);
-    border-left: 4px solid #fcd34d;
+    background-color: #16293c;
+    border: 1px solid #2a4c70;
+    border-left: 4px solid #60a5fa;
     border-radius: 6px;
     padding: 16px;
     margin-bottom: 24px;
 }
 
 .historical-notice strong {
-    color: #fcd34d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #93c5fd;
     font-size: 16px;
 }
 
@@ -277,7 +328,8 @@ body.detail-page {
     margin: 8px 0;
 }
 
-.historical-notice a {
+.story-detail .historical-notice a {
+    color: #60a5fa;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -294,27 +346,129 @@ body.detail-page {
     outline-offset: 4px;
 }
 
-/* ---------------------------------------------------------
-   Story Bookmark Layout
-   --------------------------------------------------------- */
-
-/* Arrange the headline and bookmark button horizontally. */
-.story-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 24px 0 8px;
+.story-detail-page {
+  max-width: 784px;
+  padding: 16px 8px 48px;
+  font-family: Arial, sans-serif;
+  letter-spacing: normal;
 }
 
-/* Allow the headline to occupy the available space. */
-.story-heading h1 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
+.story-detail-page .detail-navigation {
+  padding-inline: 16px;
+  margin-bottom: 16px;
 }
 
-/* Prevent the bookmark button from shrinking beside long headlines. */
-.story-heading .bookmark-button {
-    flex-shrink: 0;
+.story-detail-page .back-link {
+  color: #e4e8ed;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.story-detail-page .back-link:hover {
+  text-decoration: underline;
+}
+
+.story-detail-page .detail-lower-background::before {
+  top: 0;
+}
+
+.story-overview {
+  margin-block-start: 16px;
+  padding: 18px 16px 16px;
+  border-radius: 12px;
+  color: #e7e9ec;
+}
+
+.story-overview h1 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(26px, 4.5vw, 32px);
+  line-height: 1.33;
+  overflow-wrap: anywhere;
+}
+
+.story-overview .story-meta,
+.story-overview .story-meta > span,
+.story-actions,
+.story-actions .history-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.story-overview .story-meta,
+.story-actions {
+  flex-wrap: wrap;
+}
+
+.story-overview .story-meta {
+  margin-block: 12px 14px;
+  color: #c8d4e1;
+  line-height: 20px;
+}
+
+.story-actions .history-button {
+  margin-inline-start: auto;
+  min-height: 38px;
+  padding: 0 8px;
+  gap: 4px;
+  border-color: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 400;
+}
+
+.story-actions .history-button:hover {
+  background: #1c3146;
+}
+
+.story-actions :is(.bookmark-button, .share-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: #0a1118;
+  color: inherit;
+}
+
+.story-actions .share-button {
+  cursor: pointer;
+}
+
+.story-actions :is(.bookmark-button, .share-button):hover {
+  background: #1c3146;
+}
+
+.story-actions .article-share-status {
+  inset-inline-end: auto;
+  inset-inline-start: calc(100% + 8px);
+  z-index: 1;
+}
+
+.story-summary {
+  margin-block-start: 20px;
+  padding-block-start: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.story-summary h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.story-summary p {
+  margin-block: 12px 0;
+  font-size: 17px;
+  line-height: 27px;
+}
+
+.story-detail-page .detail-lower-background {
+  margin-block-start: 16px;
+  padding-inline: 16px;
 }

@@ -1,7 +1,7 @@
 
 from django.db import InterfaceError, OperationalError
-from django.db.models import Case, When
-from django.db.models.functions import Lower, Trim
+from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
+from django.db.models.functions import Coalesce, Lower, Trim
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
@@ -15,6 +15,14 @@ def feed(request):
     return render(request, "stories/feed.html", {"stories": stories})
 
 
+def _revision_source_count():
+    source_counts = RevisionArticle.objects.filter(
+        storyid_id=OuterRef("storyid_id"),
+        revisionnum=OuterRef("revisionnum"),
+    ).order_by().values("storyid_id").annotate(total=Count("*")).values("total")
+    return Coalesce(Subquery(source_counts), 0)
+
+
 def _load_feed_stories(request):
     # Only published stories with a published revision
     # should appear in the public feed.
@@ -24,6 +32,12 @@ def _load_feed_stories(request):
     ).order_by("storyid")
 
     results = []
+    source_count = _revision_source_count()
+    earlier_publications = StoryRevision.objects.all().filter(
+        storyid_id=OuterRef("storyid_id"),
+        revisionnum__lt=OuterRef("revisionnum"),
+        status="Published",
+    )
 
     # Retrieve the authenticated user's bookmarked story IDs.
     # Anonymous users start with an empty set.
@@ -44,6 +58,9 @@ def _load_feed_stories(request):
             storyid_id=story.storyid,
             revisionnum=story.publishedrevisionnum,
             status="Published",
+        ).annotate(
+            source_count=source_count,
+            is_updated=Exists(earlier_publications),
         ).first()
 
         # Skip stories without a valid published revision.
@@ -55,6 +72,9 @@ def _load_feed_stories(request):
             "headline": revision.headline,
             "summary": revision.summary,
             "image": story.imageurl,
+            "source_count": revision.source_count,
+            "revision_date": revision.datecreated,
+            "is_updated": revision.is_updated,
 
             # Whether the user has already bookmarked this story.
             "bookmarked": story.storyid in bookmarked_ids,
@@ -115,8 +135,17 @@ def story_detail(request, story_id, revision_num=None):
         revisionnum__lte=revision.revisionnum,
     ).count()
 
+    latest_version_num = version_num
+    if is_historical:
+        latest_version_num = StoryRevision.objects.filter(
+            storyid_id=story.storyid,
+            status="Published",
+            revisionnum__lte=published_revision.revisionnum,
+        ).count()
+
     # Retrieve the source articles associated with the
     # selected revision, including publisher information.
+    framing_order = ("left", "lean left", "center", "lean right", "right", "unclear")
     sources = RevisionArticle.objects.filter(
         storyid_id=story.storyid,
         revisionnum=revision.revisionnum,
@@ -125,14 +154,15 @@ def story_detail(request, story_id, revision_num=None):
         "articleid__publisherid",
     ).alias(
         framing=Lower(Trim("articleid__biascategory")),
+    ).annotate(
+        framing_group=Case(
+            *(When(framing=rating, then=Value(rating)) for rating in framing_order),
+            default=Value("unclassified"),
+        ),
     ).order_by(
         Case(
-            When(framing="left", then=0),
-            When(framing="lean left", then=1),
-            When(framing="center", then=2),
-            When(framing="lean right", then=3),
-            When(framing="right", then=4),
-            default=5,
+            *(When(framing=rating, then=index) for index, rating in enumerate(framing_order)),
+            default=len(framing_order),
         ),
         "articleid_id",
     )
@@ -152,6 +182,7 @@ def story_detail(request, story_id, revision_num=None):
         "sources": sources,
         "is_historical": is_historical,
         "version_num": version_num,
+        "latest_version_num": latest_version_num,
         "can_bookmark": can_bookmark,
         "bookmarked": bookmarked,
     })
@@ -172,7 +203,7 @@ def story_history(request, story_id):
     )
 
     # Verify that the story has a valid published revision.
-    get_object_or_404(
+    published_revision = get_object_or_404(
         StoryRevision,
         storyid_id=story.storyid,
         revisionnum=story.publishedrevisionnum,
@@ -184,7 +215,7 @@ def story_history(request, story_id):
         StoryRevision.objects.filter(
             storyid_id=story.storyid,
             status="Published",
-        ).order_by("revisionnum")
+        ).annotate(source_count=_revision_source_count()).order_by("revisionnum")
     )
 
     # Assign sequential public version numbers.
@@ -197,6 +228,7 @@ def story_history(request, story_id):
     # Pass the story and its published revisions to the template.
     return render(request, "stories/history.html", {
         "story": story,
+        "published_revision": published_revision,
         "revisions": revisions,
     })
 

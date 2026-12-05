@@ -102,13 +102,16 @@ class FeedViewTests(SimpleTestCase):
         revision = MagicMock(spec=StoryRevision)
         revision.headline = "Test Headline"
         revision.summary = "This is a test summary."
+        revision.source_count = 3
+        revision.datecreated = None
+        revision.is_updated = False
 
         # Simulate database query results.
         mock_story_filter.return_value.order_by.return_value = [
             story
         ]
 
-        mock_revision_filter.return_value.first.return_value = (
+        mock_revision_filter.return_value.annotate.return_value.first.return_value = (
             revision
         )
 
@@ -139,6 +142,9 @@ class FeedViewTests(SimpleTestCase):
                         "headline": "Test Headline",
                         "summary": "This is a test summary.",
                         "image": "https://example.com/image.jpg",
+                        "source_count": 3,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     }
@@ -231,6 +237,9 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
         revision.headline = headline
         revision.summary = summary
+        revision.source_count = 0
+        revision.datecreated = None
+        revision.is_updated = False
 
         return revision
 
@@ -243,7 +252,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
         for revision in revisions:
             queryset = MagicMock()
-            queryset.first.return_value = revision
+            queryset.annotate.return_value.first.return_value = revision
             querysets.append(queryset)
 
         self.mock_filter.side_effect = querysets
@@ -422,6 +431,9 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "headline": "First headline",
                         "summary": "First summary.",
                         "image": "https://example.com/first.jpg",
+                        "source_count": 0,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },
@@ -430,6 +442,9 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "headline": "Second headline",
                         "summary": "Second summary.",
                         "image": "https://example.com/second.jpg",
+                        "source_count": 0,
+                        "revision_date": None,
+                        "is_updated": False,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },
@@ -751,7 +766,7 @@ class StoryDetailViewTests(SimpleTestCase):
         )
 
         self.mock_order_by = (
-            self.mock_select_related.return_value.alias.return_value.order_by
+            self.mock_select_related.return_value.alias.return_value.annotate.return_value.order_by
         )
 
         # Default to no source articles.
@@ -846,6 +861,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -877,6 +893,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -975,6 +992,7 @@ class StoryDetailViewTests(SimpleTestCase):
                         "sources": [],
                         "is_historical": False,
                         "version_num": 1,
+                        "latest_version_num": 1,
                         "can_bookmark": False,
                         "bookmarked": False,
                     },
@@ -1068,6 +1086,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -1188,7 +1207,7 @@ class StoryDetailViewTests(SimpleTestCase):
         ]
 
         # Revision 4 represents the second published version.
-        self.mock_revision_filter.return_value.count.return_value = 2
+        self.mock_revision_filter.return_value.count.side_effect = [2, 3]
 
         sources = [
             self.create_source(
@@ -1231,6 +1250,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": True,
                 "version_num": 2,
+                "latest_version_num": 3,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -1525,7 +1545,7 @@ class StoryHistoryViewTests(SimpleTestCase):
         )
 
         self.mock_order_by = (
-            self.mock_revision_filter.return_value.order_by
+            self.mock_revision_filter.return_value.annotate.return_value.order_by
         )
 
         self.mock_order_by.return_value = self.revisions
@@ -1584,6 +1604,7 @@ class StoryHistoryViewTests(SimpleTestCase):
             "stories/history.html",
             {
                 "story": self.story,
+                "published_revision": self.revision_7,
                 "revisions": [
                     self.revision_7,
                     self.revision_4,
