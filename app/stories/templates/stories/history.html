@@ -1,81 +1,87 @@
-
-{% load static %}
+﻿{% load static %}
 <!DOCTYPE html>
 <html lang="en" class="history-page">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Story History | Reel News</title>
-
-    <!-- Reuse the existing story detail styling. -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
     <link rel="stylesheet" href="{% static 'stories/css/history.css' %}">
 </head>
-
 <body class="detail-page">
     <main class="story-detail story-history">
+        <header class="history-header">
+            <a class="back-link" href="{% url 'story_detail' story.storyid %}">&larr; Back to Story</a>
+            <h1>Story History</h1>
+            <p class="history-description">Explore how this story has evolved since its original publication.</p>
+            <p class="history-headline">{{ published_revision.headline }}</p>
+        </header>
 
-        <!-- Return to the currently published revision. -->
-        <a class="back-link" href="{% url 'story_detail' story.storyid %}">
-            ← Back to Latest Version
-        </a>
-
-        <h1>Story History</h1>
-
-        <p class="history-description">
-            Explore the published versions of this story.
-        </p>
-
-        <!-- Display published revisions from newest to oldest. -->
-        <div class="revision-list">
-
-            {% for revision in revisions %}
-            <article class="revision-card">
-
-                <div class="revision-header">
-                    <h2>Version {{ revision.version_num }}</h2>
-
-                    <!-- Identify the currently published revision. -->
-                    {% if revision.revisionnum == story.publishedrevisionnum %}
-                    <span class="revision-current">
-                        Latest version
-                    </span>
-                    {% endif %}
-                </div>
-
-                <!-- This is the creation date, not the publication date. -->
-                <p class="story-meta">
-                    Created: {{ revision.datecreated|date:"F j, Y, g:i A" }}
-                </p>
-
-                <!-- Display a preview of the revision's content. -->
-                <h3 class="revision-headline">
-                    {{ revision.headline }}
-                </h3>
-
-                <p class="revision-summary">
-                    {{ revision.summary|truncatewords:50 }}
-                </p>
-
-                <!-- Open the selected revision's full detail page. -->
-                <a class="revision-link"
-                href="{% url 'story_revision' story.storyid revision.revisionnum %}">
-                    View Version →
-                </a>
-
-            </article>
-
-            {% empty %}
-
-            <p class="placeholder">
-                No published revisions are available.
-            </p>
-
-            {% endfor %}
-
-        </div>
-
+        <section aria-labelledby="published-versions">
+            <div class="history-section-heading">
+                <h2 id="published-versions">Published Versions</h2>
+                <span>{{ revisions|length }} version{{ revisions|length|pluralize }}</span>
+            </div>
+            <div class="revision-list">
+                {% for revision in revisions %}
+                    <article class="revision-card{% if revision.revisionnum == story.publishedrevisionnum %} revision-card-current{% endif %}">
+                        <span class="revision-marker" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                                 stroke-linejoin="round">
+                                {% if revision.revisionnum == story.publishedrevisionnum %}
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="m8 12 3 3 5-6" />
+                                {% else %}
+                                    <path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-5v5h5m4-1v5l3 2" />
+                                {% endif %}
+                            </svg>
+                        </span>
+                        <div class="revision-header">
+                            <h3>Version {{ revision.version_num }}</h3>
+                            {% if revision.revisionnum == story.publishedrevisionnum %}
+                                <span class="revision-current">Latest version</span>
+                            {% endif %}
+                        </div>
+                        {% if revision.version_num == 1 or revision.datecreated %}
+                            <p class="revision-meta">
+                                {% if revision.version_num == 1 %}
+                                    <span>Original publication</span>
+                                    {% if revision.datecreated %}<span aria-hidden="true">&middot;</span>{% endif %}
+                                {% endif %}
+                                {% if revision.datecreated %}
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                     stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                    <path d="M7 3v4m10-4v4M3 10h18" />
+                                </svg>
+                                <time datetime="{{ revision.datecreated|date:'c' }}">{{ revision.datecreated|date:"F j, Y" }} &middot; {{ revision.datecreated|date:"g:i A" }}</time>
+                                {% endif %}
+                            </p>
+                        {% endif %}
+                        <p class="revision-headline">{{ revision.headline }}</p>
+                        <p class="revision-meta">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <rect x="7" y="2" width="14" height="17" rx="2" />
+                                <path d="M7 6H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M11 7h6m-6 4h6m-6 4h3" />
+                            </svg>
+                            {{ revision.source_count }} Source{{ revision.source_count|pluralize }}
+                        </p>
+                        {% if revision.revisionnum == story.publishedrevisionnum %}
+                            <a class="revision-link" href="{% url 'story_detail' story.storyid %}">View Story &rarr;</a>
+                        {% else %}
+                            <a class="revision-link" href="{% url 'story_revision' story.storyid revision.revisionnum %}">View Version &rarr;</a>
+                        {% endif %}
+                    </article>
+                {% empty %}
+                    <p class="placeholder">No published revisions are available.</p>
+                {% endfor %}
+            </div>
+        </section>
     </main>
 </body>
 </html>

@@ -1540,7 +1540,7 @@ class StoryHistoryViewTests(SimpleTestCase):
         )
 
         self.mock_order_by = (
-            self.mock_revision_filter.return_value.order_by
+            self.mock_revision_filter.return_value.annotate.return_value.order_by
         )
 
         self.mock_order_by.return_value = self.revisions
@@ -1599,6 +1599,7 @@ class StoryHistoryViewTests(SimpleTestCase):
             "stories/history.html",
             {
                 "story": self.story,
+                "published_revision": self.revision_7,
                 "revisions": [
                     self.revision_7,
                     self.revision_4,
