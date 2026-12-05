@@ -1,9 +1,19 @@
 
+from django.db import InterfaceError, OperationalError
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 def feed(request):
+    try:
+        stories = _load_feed_stories(request)
+    except (OperationalError, InterfaceError):
+        return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
+
+    return render(request, "stories/feed.html", {"stories": stories})
+
+
+def _load_feed_stories(request):
     # Only published stories with a published revision
     # should appear in the public feed.
     stories = Story.objects.filter(
@@ -52,9 +62,7 @@ def feed(request):
             "can_bookmark": request.user.is_authenticated,
         })
 
-    return render(request, "stories/feed.html", {
-        "stories": results
-    })
+    return results
 
 
 

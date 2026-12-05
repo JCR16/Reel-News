@@ -1,6 +1,15 @@
 
 /* Reel News - Public Story History Page */
 
+html.history-page,
+.history-page body.detail-page {
+    background: #132f4d;
+}
+
+.story-history::before {
+    content: none;
+}
+
 /* Introductory text beneath the page heading. */
 .story-history .history-description {
     color: #c9ccd3;

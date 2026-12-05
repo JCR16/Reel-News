@@ -47,7 +47,7 @@ if (feed) {
 
     // Restore a previously captured story position.
     // Return whether the position was successfully restored.
-    function restoreStoryPosition(position) {
+    function restoreStoryPosition(position, behavior = "instant") {
         // Ensure the position belongs to the current feed configuration.
         if (!position || position.feedUrl !== getFeedUrl()) {
             return false;
@@ -61,10 +61,9 @@ if (feed) {
             return false;
         }
 
-        // Immediately scroll to the saved position.
         feed.scrollTo({
             top: getCardTop(card) + position.offset,
-            behavior: "instant"
+            behavior
         });
 
         return true;
@@ -194,7 +193,13 @@ if (feed) {
     // Restore the previous reading position when requested.
     resumeButton?.addEventListener("click", () => {
         if (resumePosition) {
-            restoreStoryPosition(resumePosition);
+            const prefersReducedMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)"
+            ).matches;
+            restoreStoryPosition(
+                resumePosition,
+                prefersReducedMotion ? "instant" : "smooth"
+            );
         }
 
         hideResumePrompt();

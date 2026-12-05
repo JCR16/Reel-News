@@ -3,7 +3,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Change back if doesn't work -->
+    <meta name="theme-color" content="#0f1528">
     <title>{{ revision.headline }} | Reel News</title>
 
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
@@ -141,13 +143,13 @@
                                     <span class="source-publisher">
                                         {{ link.articleid.publisherid.name }}
                                         {% if link.articleid.publisherid.biascategory %}
-                                            · {{ link.articleid.publisherid.biascategory }}
+                                            · {{ link.articleid.publisherid.biascategory|lower|title }}
                                         {% endif %}
                                     </span>
                                 {% endif %}
 
-                                {% with rating=link.articleid.biascategory %}
-                                    {% if rating == "Unclear" %}
+                                {% with rating=link.articleid.biascategory|default_if_none:""|lower %}
+                                    {% if rating == "unclear" %}
                                         <span class="source-framing-unclear">Article framing: Unclear</span>
                                     {% elif rating %}
                                         <span class="source-framing-badge" data-rating="{{ rating }}">
@@ -155,7 +157,7 @@
                                                 <span class="source-framing-icon" aria-hidden="true"></span>
                                                 <span class="source-framing-copy">
                                                     <span class="source-framing-caption">Article framing</span>
-                                                    <strong>{{ rating }}</strong>
+                                                    <strong>{{ rating|title }}</strong>
                                                 </span>
                                             </span>
                                         </span>

@@ -32,7 +32,13 @@ from .services.story_publication import (
     update_review_feedback,
 )
 
-from .forms import ArticleFormSet, RevisionRejectionForm, StoryAdminForm, TagAdminForm
+from .forms import (
+    ArticleFormSet,
+    PublisherAdminForm,
+    RevisionRejectionForm,
+    StoryAdminForm,
+    TagAdminForm,
+)
 
 import logging
 
@@ -61,6 +67,7 @@ class PublisherAdmin(admin.ModelAdmin):
     """
     Customize how publishers appear in Django Admin.
     """
+    form = PublisherAdminForm
 
     # Display these columns in the publisher list.
     list_display = ("publisherid", "name", "biascategory", "location")
@@ -202,11 +209,11 @@ class StoryAdmin(admin.ModelAdmin):
 
     # Custom confirmation pages for permanent story deletion.
     delete_confirmation_template = (
-        "admin/stories/delete_confirmation.html"
+        "admin/stories/story/delete_confirmation.html"
     )
 
     delete_selected_confirmation_template = (
-        "admin/stories/delete_selected_confirmation.html"
+        "admin/stories/story/delete_selected_confirmation.html"
     )
 
     # Register an action in the Story list's Actions dropdown.

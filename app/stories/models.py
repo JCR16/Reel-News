@@ -178,7 +178,7 @@ class Article(models.Model):
     hash = models.CharField(max_length=64, blank=True, null=True)
     publisherid = models.ForeignKey(
         Publisher,
-        models.DO_NOTHING,
+        models.PROTECT,
         db_column="publisherID",
         related_name="articles",
         blank=True,
