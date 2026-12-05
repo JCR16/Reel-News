@@ -1,5 +1,7 @@
 
 from django.db import InterfaceError, OperationalError
+from django.db.models import Case, When
+from django.db.models.functions import Lower, Trim
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
@@ -121,7 +123,19 @@ def story_detail(request, story_id, revision_num=None):
     ).select_related(
         "articleid",
         "articleid__publisherid",
-    ).order_by("articleid_id")
+    ).alias(
+        framing=Lower(Trim("articleid__biascategory")),
+    ).order_by(
+        Case(
+            When(framing="left", then=0),
+            When(framing="lean left", then=1),
+            When(framing="center", then=2),
+            When(framing="lean right", then=3),
+            When(framing="right", then=4),
+            default=5,
+        ),
+        "articleid_id",
+    )
 
     # Only authenticated users can bookmark stories.
     can_bookmark = request.user.is_authenticated

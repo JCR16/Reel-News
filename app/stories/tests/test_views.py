@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.test import SimpleTestCase, RequestFactory, override_settings
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import ANY, patch, MagicMock, call
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth import get_user_model
 from django.db import OperationalError
@@ -751,7 +751,7 @@ class StoryDetailViewTests(SimpleTestCase):
         )
 
         self.mock_order_by = (
-            self.mock_select_related.return_value.order_by
+            self.mock_select_related.return_value.alias.return_value.order_by
         )
 
         # Default to no source articles.
@@ -1026,7 +1026,7 @@ class StoryDetailViewTests(SimpleTestCase):
 
         # Preserve deterministic source ordering.
         self.mock_order_by.assert_called_once_with(
-            "articleid_id"
+            ANY, "articleid_id"
         )
 
     def test_story_detail_multiple_sources(self):
