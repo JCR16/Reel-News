@@ -1,7 +1,6 @@
 document.querySelectorAll(".article-share").forEach((share) => {
     const button = share.querySelector(".share-button");
     const status = share.querySelector(".article-share-status");
-    const storyLink = share.closest(".article-card").querySelector(".sources-link");
     let statusTimeout;
 
     button.addEventListener("click", async () => {
@@ -9,7 +8,8 @@ document.querySelectorAll(".article-share").forEach((share) => {
         status.textContent = "";
 
         try {
-            await navigator.clipboard.writeText(storyLink.href);
+            const storyUrl = new URL(button.dataset.shareUrl, window.location.origin);
+            await navigator.clipboard.writeText(storyUrl.href);
             status.textContent = "Link copied";
         } catch {
             status.textContent = "Couldn’t copy link";

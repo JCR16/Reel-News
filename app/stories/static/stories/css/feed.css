@@ -220,32 +220,6 @@
   background: #1c3146;
 }
 
-.share-button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-
-.article-share {
-  position: relative;
-  display: flex;
-}
-
-.article-share-status {
-  position: absolute;
-  inset-inline-end: calc(100% + 8px);
-  align-self: center;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: #0b121a;
-  color: #fff;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.article-share-status:empty {
-  padding: 0;
-}
-
 .category {
   display: inline-flex;
   align-items: center;

@@ -294,27 +294,129 @@ body.detail-page {
     outline-offset: 4px;
 }
 
-/* ---------------------------------------------------------
-   Story Bookmark Layout
-   --------------------------------------------------------- */
-
-/* Arrange the headline and bookmark button horizontally. */
-.story-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin: 24px 0 8px;
+.story-detail-page {
+  max-width: 784px;
+  padding: 16px 8px 48px;
+  font-family: Arial, sans-serif;
+  letter-spacing: normal;
 }
 
-/* Allow the headline to occupy the available space. */
-.story-heading h1 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
+.story-detail-page .detail-navigation {
+  padding-inline: 16px;
+  margin-bottom: 16px;
 }
 
-/* Prevent the bookmark button from shrinking beside long headlines. */
-.story-heading .bookmark-button {
-    flex-shrink: 0;
+.story-detail-page .back-link {
+  color: #e4e8ed;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.story-detail-page .back-link:hover {
+  text-decoration: underline;
+}
+
+.story-detail-page .detail-lower-background::before {
+  top: 0;
+}
+
+.story-overview {
+  margin-block-start: 16px;
+  padding: 18px 16px 16px;
+  border-radius: 12px;
+  color: #e7e9ec;
+}
+
+.story-overview h1 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(26px, 4.5vw, 32px);
+  line-height: 1.33;
+  overflow-wrap: anywhere;
+}
+
+.story-overview .story-meta,
+.story-overview .story-meta > span,
+.story-actions,
+.story-actions .history-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.story-overview .story-meta,
+.story-actions {
+  flex-wrap: wrap;
+}
+
+.story-overview .story-meta {
+  margin-block: 12px 14px;
+  color: #c8d4e1;
+  line-height: 20px;
+}
+
+.story-actions .history-button {
+  margin-inline-start: auto;
+  min-height: 38px;
+  padding: 0 8px;
+  gap: 4px;
+  border-color: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 400;
+}
+
+.story-actions .history-button:hover {
+  background: #1c3146;
+}
+
+.story-actions :is(.bookmark-button, .share-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  background: #0a1118;
+  color: inherit;
+}
+
+.story-actions .share-button {
+  cursor: pointer;
+}
+
+.story-actions :is(.bookmark-button, .share-button):hover {
+  background: #1c3146;
+}
+
+.story-actions .article-share-status {
+  inset-inline-end: auto;
+  inset-inline-start: calc(100% + 8px);
+  z-index: 1;
+}
+
+.story-summary {
+  margin-block-start: 20px;
+  padding-block-start: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.story-summary h2 {
+  margin: 0;
+  color: inherit;
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.story-summary p {
+  margin-block: 12px 0;
+  font-size: 17px;
+  line-height: 27px;
+}
+
+.story-detail-page .detail-lower-background {
+  margin-block-start: 16px;
+  padding-inline: 16px;
 }
