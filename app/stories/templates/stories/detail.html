@@ -16,6 +16,7 @@
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
+    <script src="{% static 'stories/js/source-groups.js' %}" defer></script>
 
 </head>
 <body class="detail-page">
@@ -167,43 +168,44 @@
                             <span>{{ source_count }} article{{ source_count|pluralize }}</span>
                         {% endwith %}
                     </div>
-                    <p class="story-sources-intro">Explore the original reporting behind this story.</p>
+                    <p class="story-sources-intro">Explore the original reporting behind this story, grouped by article framing.</p>
                     {% if sources %}
-                    <ul class="source-list">
-                        {% for link in sources %}
-                        <li>
-                            <a class="source-card" href="{{ link.articleid.link }}" target="_blank" rel="noopener noreferrer">
-                                <span class="source-card-header">
-                                    <span class="source-publisher">
-                                        {{ link.articleid.publisherid.name }}
-                                    </span>
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-                                         stroke-linejoin="round" aria-hidden="true">
-                                        <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
-                                    </svg>
-                                </span>
-                                <strong class="source-title">{{ link.articleid.title }}</strong>
-
-                                {% with rating=link.articleid.biascategory|default_if_none:""|lower %}
-                                    {% if rating == "unclear" %}
-                                        <span class="source-framing-unclear">Article framing: Unclear</span>
-                                    {% elif rating %}
-                                        <span class="source-framing-badge" data-rating="{{ rating }}">
-                                            <span class="source-framing-inner">
-                                                <span class="source-framing-icon" aria-hidden="true"></span>
-                                                <span class="source-framing-copy">
-                                                    <span class="source-framing-caption">Article framing</span>
-                                                    <strong>{{ rating|title }}</strong>
+                        {% regroup sources by framing_group as framing_groups %}
+                        {% for group in framing_groups %}
+                            <section class="source-group" data-rating="{{ group.grouper }}"
+                                     aria-labelledby="source-group-{{ forloop.counter }}">
+                                <div class="source-group-heading">
+                                    <h3 id="source-group-{{ forloop.counter }}">
+                                        {% if group.grouper != "unclear" and group.grouper != "unclassified" %}
+                                            <span class="source-framing-icon" aria-hidden="true"></span>
+                                        {% endif %}
+                                        {{ group.grouper|title }}
+                                    </h3>
+                                    <span>&middot; {{ group.list|length }} article{{ group.list|length|pluralize }}</span>
+                                    <button type="button" class="source-view-all" hidden
+                                            aria-controls="source-row-{{ forloop.counter }}"
+                                            aria-expanded="false">View all &rsaquo;</button>
+                                </div>
+                                <ul class="source-list" id="source-row-{{ forloop.counter }}">
+                                    {% for link in group.list %}
+                                        <li>
+                                            <a class="source-card" href="{{ link.articleid.link }}"
+                                               target="_blank" rel="noopener noreferrer">
+                                                <span class="source-card-header">
+                                                    <span class="source-publisher">{{ link.articleid.publisherid.name }}</span>
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                                         stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+                                                    </svg>
                                                 </span>
-                                            </span>
-                                        </span>
-                                    {% endif %}
-                                {% endwith %}
-                            </a>
-                        </li>
+                                                <strong class="source-title" title="{{ link.articleid.title }}">{{ link.articleid.title }}</strong>
+                                            </a>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </section>
                         {% endfor %}
-                    </ul>
                     {% else %}
                     <p class="placeholder">
                         Original news articles will be listed here.

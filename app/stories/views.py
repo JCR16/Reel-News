@@ -1,6 +1,6 @@
 
 from django.db import InterfaceError, OperationalError
-from django.db.models import Case, Count, Exists, OuterRef, Subquery, When
+from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower, Trim
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
@@ -145,6 +145,7 @@ def story_detail(request, story_id, revision_num=None):
 
     # Retrieve the source articles associated with the
     # selected revision, including publisher information.
+    framing_order = ("left", "lean left", "center", "lean right", "right", "unclear")
     sources = RevisionArticle.objects.filter(
         storyid_id=story.storyid,
         revisionnum=revision.revisionnum,
@@ -153,14 +154,15 @@ def story_detail(request, story_id, revision_num=None):
         "articleid__publisherid",
     ).alias(
         framing=Lower(Trim("articleid__biascategory")),
+    ).annotate(
+        framing_group=Case(
+            *(When(framing=rating, then=Value(rating)) for rating in framing_order),
+            default=Value("unclassified"),
+        ),
     ).order_by(
         Case(
-            When(framing="left", then=0),
-            When(framing="lean left", then=1),
-            When(framing="center", then=2),
-            When(framing="lean right", then=3),
-            When(framing="right", then=4),
-            default=5,
+            *(When(framing=rating, then=index) for index, rating in enumerate(framing_order)),
+            default=len(framing_order),
         ),
         "articleid_id",
     )

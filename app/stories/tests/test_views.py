@@ -766,7 +766,7 @@ class StoryDetailViewTests(SimpleTestCase):
         )
 
         self.mock_order_by = (
-            self.mock_select_related.return_value.alias.return_value.order_by
+            self.mock_select_related.return_value.alias.return_value.annotate.return_value.order_by
         )
 
         # Default to no source articles.
