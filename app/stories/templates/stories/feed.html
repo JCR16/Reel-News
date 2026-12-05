@@ -24,6 +24,7 @@
 </head>
 
 <body>
+    {% if not feed_unavailable %}
     <nav class="account-bar">
     {% if user.is_authenticated %}
         <span class="account-name">{{ user.username }}</span>
@@ -62,6 +63,7 @@
         </a>
     {% endif %}
     </nav>
+    {% endif %}
     <section id="center">
         <div class="feed">
 
@@ -136,8 +138,12 @@
             {% empty %}
             <section class="article-card">
                 <div class="article-text">
+                    {% if feed_unavailable %}
+                    <h1>Unable to retrieve stories. Try again later.</h1>
+                    {% else %}
                     <h1>No stories available</h1>
                     <p>Check back soon for the latest news.</p>
+                    {% endif %}
                 </div>
             </section>
             {% endfor %}
