@@ -314,16 +314,19 @@ body.detail-page {
 
 /* Notice displayed when viewing a historical revision. */
 .historical-notice {
-    background-color: #0f1528;
-    border: 1px solid rgba(252, 211, 77, 0.3);
-    border-left: 4px solid #fcd34d;
+    background-color: #16293c;
+    border: 1px solid #2a4c70;
+    border-left: 4px solid #60a5fa;
     border-radius: 6px;
     padding: 16px;
     margin-bottom: 24px;
 }
 
 .historical-notice strong {
-    color: #fcd34d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #93c5fd;
     font-size: 16px;
 }
 
@@ -333,7 +336,8 @@ body.detail-page {
     margin: 8px 0;
 }
 
-.historical-notice a {
+.story-detail .historical-notice a {
+    color: #60a5fa;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;

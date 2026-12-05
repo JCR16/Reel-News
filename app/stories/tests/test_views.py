@@ -861,6 +861,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -892,6 +893,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": [],
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -990,6 +992,7 @@ class StoryDetailViewTests(SimpleTestCase):
                         "sources": [],
                         "is_historical": False,
                         "version_num": 1,
+                        "latest_version_num": 1,
                         "can_bookmark": False,
                         "bookmarked": False,
                     },
@@ -1083,6 +1086,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": False,
                 "version_num": 1,
+                "latest_version_num": 1,
                 "can_bookmark": False,
                 "bookmarked": False,
             },
@@ -1203,7 +1207,7 @@ class StoryDetailViewTests(SimpleTestCase):
         ]
 
         # Revision 4 represents the second published version.
-        self.mock_revision_filter.return_value.count.return_value = 2
+        self.mock_revision_filter.return_value.count.side_effect = [2, 3]
 
         sources = [
             self.create_source(
@@ -1246,6 +1250,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "sources": sources,
                 "is_historical": True,
                 "version_num": 2,
+                "latest_version_num": 3,
                 "can_bookmark": False,
                 "bookmarked": False,
             },

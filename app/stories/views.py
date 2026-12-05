@@ -135,6 +135,14 @@ def story_detail(request, story_id, revision_num=None):
         revisionnum__lte=revision.revisionnum,
     ).count()
 
+    latest_version_num = version_num
+    if is_historical:
+        latest_version_num = StoryRevision.objects.filter(
+            storyid_id=story.storyid,
+            status="Published",
+            revisionnum__lte=published_revision.revisionnum,
+        ).count()
+
     # Retrieve the source articles associated with the
     # selected revision, including publisher information.
     sources = RevisionArticle.objects.filter(
@@ -172,6 +180,7 @@ def story_detail(request, story_id, revision_num=None):
         "sources": sources,
         "is_historical": is_historical,
         "version_num": version_num,
+        "latest_version_num": latest_version_num,
         "can_bookmark": can_bookmark,
         "bookmarked": bookmarked,
     })
