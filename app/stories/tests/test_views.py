@@ -1,9 +1,12 @@
-from django.test import SimpleTestCase, RequestFactory
+from django.conf import settings
+from django.test import SimpleTestCase, RequestFactory, override_settings
 from unittest.mock import patch, MagicMock, call
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth import get_user_model
+from django.db import OperationalError
 from django.http import Http404
 from django.urls import reverse, resolve
+from django.utils.functional import SimpleLazyObject
 
 from stories.models import Story, StoryRevision
 from stories.views import feed, story_detail, story_history
@@ -12,12 +15,41 @@ User = get_user_model()
 
 
 
+@override_settings(
+    STORAGES={
+        **settings.STORAGES,
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class FeedViewTests(SimpleTestCase):
 
     section_name = "Story Feed Views"
 
     def setUp(self):
         self.factory = RequestFactory()
+
+    @patch("stories.views.Story.objects.filter")
+    def test_feed_database_unavailable(self, mock_story_filter):
+        queryset = mock_story_filter.return_value.order_by.return_value
+        queryset.__iter__.side_effect = OperationalError("Database unavailable")
+        response = self.client.get(reverse("feed"))
+
+        self.assertContains(
+            response, "Unable to retrieve stories. Try again later.", status_code=503
+        )
+        self.assertNotContains(response, "No stories available", status_code=503)
+
+    def test_feed_session_database_unavailable(self):
+        request = self.factory.get("/")
+        load_user = MagicMock(side_effect=OperationalError("Database unavailable"))
+        request.user = SimpleLazyObject(load_user)
+
+        response = feed(request)
+
+        self.assertContains(
+            response, "Unable to retrieve stories. Try again later.", status_code=503
+        )
+        load_user.assert_called_once_with()
 
     @patch("stories.views.render")
     @patch("stories.views.Story.objects.filter")
