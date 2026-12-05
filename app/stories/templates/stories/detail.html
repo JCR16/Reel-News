@@ -153,24 +153,30 @@
 
             <div class="detail-lower-background">
                 <!-- Source articles for this revision -->
-                <section>
-                    <h2>Original Sources</h2>
+                <section class="story-sources" aria-labelledby="story-sources-heading">
+                    <div class="story-sources-heading">
+                        <h2 id="story-sources-heading">Sources</h2>
+                        {% with source_count=sources|length %}
+                            <span>{{ source_count }} article{{ source_count|pluralize }}</span>
+                        {% endwith %}
+                    </div>
+                    <p class="story-sources-intro">Explore the original reporting behind this story.</p>
                     {% if sources %}
                     <ul class="source-list">
                         {% for link in sources %}
                         <li>
-                            <a href="{{ link.articleid.link }}" target="_blank" rel="noopener noreferrer">
-                                {{ link.articleid.title }}
-                            </a>
-                            <div class="source-details">
-                                {% if link.articleid.publisherid %}
+                            <a class="source-card" href="{{ link.articleid.link }}" target="_blank" rel="noopener noreferrer">
+                                <span class="source-card-header">
                                     <span class="source-publisher">
                                         {{ link.articleid.publisherid.name }}
-                                        {% if link.articleid.publisherid.biascategory %}
-                                            · {{ link.articleid.publisherid.biascategory|lower|title }}
-                                        {% endif %}
                                     </span>
-                                {% endif %}
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />
+                                    </svg>
+                                </span>
+                                <strong class="source-title">{{ link.articleid.title }}</strong>
 
                                 {% with rating=link.articleid.biascategory|default_if_none:""|lower %}
                                     {% if rating == "unclear" %}
@@ -187,7 +193,7 @@
                                         </span>
                                     {% endif %}
                                 {% endwith %}
-                            </div>
+                            </a>
                         </li>
                         {% endfor %}
                     </ul>
