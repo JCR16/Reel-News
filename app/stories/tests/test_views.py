@@ -102,13 +102,14 @@ class FeedViewTests(SimpleTestCase):
         revision = MagicMock(spec=StoryRevision)
         revision.headline = "Test Headline"
         revision.summary = "This is a test summary."
+        revision.source_count = 3
 
         # Simulate database query results.
         mock_story_filter.return_value.order_by.return_value = [
             story
         ]
 
-        mock_revision_filter.return_value.first.return_value = (
+        mock_revision_filter.return_value.annotate.return_value.first.return_value = (
             revision
         )
 
@@ -139,6 +140,7 @@ class FeedViewTests(SimpleTestCase):
                         "headline": "Test Headline",
                         "summary": "This is a test summary.",
                         "image": "https://example.com/image.jpg",
+                        "source_count": 3,
                         "bookmarked": False,
                         "can_bookmark": False,
                     }
@@ -231,6 +233,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
         revision.headline = headline
         revision.summary = summary
+        revision.source_count = 0
 
         return revision
 
@@ -243,7 +246,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
         for revision in revisions:
             queryset = MagicMock()
-            queryset.first.return_value = revision
+            queryset.annotate.return_value.first.return_value = revision
             querysets.append(queryset)
 
         self.mock_filter.side_effect = querysets
@@ -422,6 +425,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "headline": "First headline",
                         "summary": "First summary.",
                         "image": "https://example.com/first.jpg",
+                        "source_count": 0,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },
@@ -430,6 +434,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
                         "headline": "Second headline",
                         "summary": "Second summary.",
                         "image": "https://example.com/second.jpg",
+                        "source_count": 0,
                         "bookmarked": False,
                         "can_bookmark": False,
                     },

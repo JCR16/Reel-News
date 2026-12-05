@@ -1,7 +1,7 @@
 
 from django.db import InterfaceError, OperationalError
-from django.db.models import Case, When
-from django.db.models.functions import Lower, Trim
+from django.db.models import Case, Count, OuterRef, Subquery, When
+from django.db.models.functions import Coalesce, Lower, Trim
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
@@ -24,6 +24,10 @@ def _load_feed_stories(request):
     ).order_by("storyid")
 
     results = []
+    source_counts = RevisionArticle.objects.filter(
+        storyid_id=OuterRef("storyid_id"),
+        revisionnum=OuterRef("revisionnum"),
+    ).order_by().values("storyid_id").annotate(total=Count("*")).values("total")
 
     # Retrieve the authenticated user's bookmarked story IDs.
     # Anonymous users start with an empty set.
@@ -44,7 +48,7 @@ def _load_feed_stories(request):
             storyid_id=story.storyid,
             revisionnum=story.publishedrevisionnum,
             status="Published",
-        ).first()
+        ).annotate(source_count=Coalesce(Subquery(source_counts), 0)).first()
 
         # Skip stories without a valid published revision.
         if revision is None:
@@ -55,6 +59,7 @@ def _load_feed_stories(request):
             "headline": revision.headline,
             "summary": revision.summary,
             "image": story.imageurl,
+            "source_count": revision.source_count,
 
             # Whether the user has already bookmarked this story.
             "bookmarked": story.storyid in bookmarked_ids,
