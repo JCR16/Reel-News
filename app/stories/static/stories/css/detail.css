@@ -200,15 +200,15 @@ body.detail-page {
   font-style: italic;
 }
 
-.source-framing-badge[data-rating="Left"],
-.source-framing-badge[data-rating="Lean left"], .source-framing-badge[data-rating="Lean Left"] {
+.source-framing-badge[data-rating="left"],
+.source-framing-badge[data-rating="lean left"] {
   --badge-paper: #eaf3ff;
   --badge-ink: #123f85;
   --badge-icon: #0866d9;
 }
 
-.source-framing-badge[data-rating="Right"],
-.source-framing-badge[data-rating="Lean right"], .source-framing-badge[data-rating="Lean Right"] {
+.source-framing-badge[data-rating="right"],
+.source-framing-badge[data-rating="lean right"] {
   --badge-paper: #fff0ed;
   --badge-ink: #a4131b;
   --badge-icon: #e32636;
@@ -220,12 +220,10 @@ body.detail-page {
   font-style: italic;
 }
 
-.source-framing-badge[data-rating="Left"]       { --needle-angle: -52deg; }
-.source-framing-badge[data-rating="Lean left"],
-.source-framing-badge[data-rating="Lean Left"] { --needle-angle: -28deg; }
-.source-framing-badge[data-rating="Lean right"],
-.source-framing-badge[data-rating="Lean Right"] { --needle-angle: 28deg; }
-.source-framing-badge[data-rating="Right"]      { --needle-angle: 52deg; }
+.source-framing-badge[data-rating="left"]       { --needle-angle: -52deg; }
+.source-framing-badge[data-rating="lean left"]  { --needle-angle: -28deg; }
+.source-framing-badge[data-rating="lean right"] { --needle-angle: 28deg; }
+.source-framing-badge[data-rating="right"]      { --needle-angle: 52deg; }
 
 
 /* ---------------------------------------------------------
