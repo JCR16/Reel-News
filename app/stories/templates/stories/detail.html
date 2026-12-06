@@ -110,32 +110,7 @@
 
                 <div class="story-actions">
                     {% if can_bookmark %}
-                        <button
-                            type="button"
-                            class="bookmark-button"
-                            data-story-id="{{ story.storyid }}"
-                            data-add-url="{% url 'add_bookmark' story.storyid %}"
-                            data-remove-url="{% url 'remove_bookmark' story.storyid %}"
-                            data-status-url="{% url 'bookmark_status' story.storyid %}"
-                            aria-pressed="{{ bookmarked|yesno:'true,false' }}"
-                            aria-label="Bookmark story"
-                            title="Toggle bookmark"
-                        >
-                            <!-- Bookmark icon -->
-                            <svg
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <path d="M6 3H18V21L12 17L6 21Z"/>
-                            </svg>
-                        </button>
+                        {% include "stories/_bookmark_button.html" with story_id=story.storyid bookmarked=bookmarked only %}
                     {% endif %}
                     {% if is_historical %}
                         {% url "story_revision" story.storyid revision.revisionnum as share_url %}
