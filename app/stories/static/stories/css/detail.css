@@ -120,20 +120,30 @@ body.detail-page {
   --framing-color: #c8d4e1;
 }
 
-.source-group[data-rating="left"],
+.source-group[data-rating="left"] {
+  --framing-color: #1d4ed8;
+}
+
 .source-group[data-rating="lean left"] {
-  --framing-color: #60a5fa;
+  --framing-color: #3b82f6;
 }
 
-.source-group[data-rating="lean right"],
+.source-group[data-rating="center"] {
+  --framing-color: #a855f7;
+}
+
+.source-group[data-rating="lean right"] {
+  --framing-color: #f44336;
+}
+
 .source-group[data-rating="right"] {
-  --framing-color: #ff7779;
+  --framing-color: #b91c1c;
 }
 
-.source-group[data-rating="left"]       { --needle-angle: -52deg; }
+.source-group[data-rating="left"]       { --needle-angle: -72deg; }
 .source-group[data-rating="lean left"]  { --needle-angle: -28deg; }
 .source-group[data-rating="lean right"] { --needle-angle: 28deg; }
-.source-group[data-rating="right"]      { --needle-angle: 52deg; }
+.source-group[data-rating="right"]      { --needle-angle: 72deg; }
 
 .source-group-heading,
 .source-group-heading h3 {
