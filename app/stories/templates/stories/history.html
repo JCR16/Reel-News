@@ -7,7 +7,7 @@
     <title>Story History | Reel News</title>
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
-    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}">
+    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}?v=revision-metadata">
 </head>
 <body class="detail-page">
     <main class="story-detail story-history">
@@ -30,7 +30,9 @@
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                                  stroke-linejoin="round">
-                                {% if revision.revisionnum == story.publishedrevisionnum %}
+                                {% if revision.version_num == 1 %}
+                                    <path d="M5 21V4m0 1c4-4 10 4 14 0v10c-4 4-10-4-14 0" />
+                                {% elif revision.revisionnum == story.publishedrevisionnum %}
                                     <circle cx="12" cy="12" r="9" />
                                     <path d="m8 12 3 3 5-6" />
                                 {% else %}
@@ -39,18 +41,21 @@
                             </svg>
                         </span>
                         <div class="revision-header">
-                            <h3>Version {{ revision.version_num }}</h3>
+                            <div class="revision-title">
+                                <h3>Version {{ revision.version_num }}</h3>
+                                {% if revision.version_num == 1 %}
+                                    <span class="revision-original">
+                                        <span aria-hidden="true">&middot;</span>
+                                        Original publication
+                                    </span>
+                                {% endif %}
+                            </div>
                             {% if revision.revisionnum == story.publishedrevisionnum %}
                                 <span class="revision-current">Latest version</span>
                             {% endif %}
                         </div>
-                        {% if revision.version_num == 1 or revision.datecreated %}
+                        {% if revision.datecreated %}
                             <p class="revision-meta">
-                                {% if revision.version_num == 1 %}
-                                    <span>Original publication</span>
-                                    {% if revision.datecreated %}<span aria-hidden="true">&middot;</span>{% endif %}
-                                {% endif %}
-                                {% if revision.datecreated %}
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round" aria-hidden="true">
@@ -58,7 +63,6 @@
                                     <path d="M7 3v4m10-4v4M3 10h18" />
                                 </svg>
                                 <time datetime="{{ revision.datecreated|date:'c' }}">{{ revision.datecreated|date:"F j, Y" }} &middot; {{ revision.datecreated|date:"g:i A" }}</time>
-                                {% endif %}
                             </p>
                         {% endif %}
                         <p class="revision-headline">{{ revision.headline }}</p>

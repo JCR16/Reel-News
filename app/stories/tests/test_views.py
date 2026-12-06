@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django.conf import settings
 from django.test import SimpleTestCase, RequestFactory, override_settings
 from unittest.mock import ANY, patch, MagicMock, call
@@ -260,6 +262,32 @@ class ExpandedFeedViewTests(SimpleTestCase):
     def get_rendered_stories(self):
         context = self.mock_render.call_args.args[2]
         return context["stories"]
+
+    def test_saved_feed_uses_the_users_bookmarks_in_bookmark_order(self):
+        request = self.factory.get("/?filter=saved")
+        request.user = self.user
+        newest = self.create_story(20, status="Archived")
+        oldest = self.create_story(10)
+        newest_saved = datetime(2026, 12, 5)
+        oldest_saved = datetime(2026, 12, 2)
+        self.mock_get_bookmarks.return_value = [
+            MagicMock(storyid=newest, datecreated=newest_saved),
+            MagicMock(storyid=oldest, datecreated=oldest_saved),
+        ]
+        self.configure_feed([], [
+            self.create_revision("Newest bookmark", "Summary"),
+            self.create_revision("Older bookmark", "Summary"),
+        ])
+
+        feed(request)
+
+        self.mock_get_bookmarks.assert_called_once_with(self.user)
+        self.mock_story_filter.assert_not_called()
+        self.assertTrue(self.mock_render.call_args.args[2]["saved_only"])
+        stories = self.get_rendered_stories()
+        self.assertEqual([story["id"] for story in stories], [20, 10])
+        self.assertEqual([story["saved_date"] for story in stories], [newest_saved, oldest_saved])
+        self.assertTrue(all(story["bookmarked"] for story in stories))
 
     # ---------------------------------------------------------
     # Publication Visibility Tests

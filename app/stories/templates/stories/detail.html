@@ -33,15 +33,12 @@
         <!-- Story detail navigation -->
         <nav class="detail-navigation" aria-label="Story navigation">
 
-        <!-- Return to the previously viewed feed. -->
-        <a
-            class="back-link"
-            id="back-to-feed"
-            data-story-id="{{ story.storyid }}"
-            href="{% url 'feed' %}"
-        >
-            &larr; Back to Feed
-        </a>
+            {% if request.GET.from == "saved" %}
+                <a class="back-link" href="{% url 'feed' %}?filter=saved">&larr; Back to Saved Stories</a>
+            {% else %}
+                <a class="back-link" id="back-to-feed" data-story-id="{{ story.storyid }}"
+                   href="{% url 'feed' %}">&larr; Back to Feed</a>
+            {% endif %}
 
         </nav>
 
