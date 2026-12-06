@@ -79,6 +79,20 @@ html.history-page,
   font-size: 14px;
 }
 
+.revision-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.revision-header .revision-original {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+}
+
 .revision-list {
   display: grid;
   gap: 16px;
@@ -140,6 +154,10 @@ html.history-page,
   align-items: center;
   gap: 4px;
   margin: 10px 0;
+}
+
+.revision-header .revision-original,
+.story-history .revision-meta {
   color: #c8d4e1;
   font-size: 14px;
 }
