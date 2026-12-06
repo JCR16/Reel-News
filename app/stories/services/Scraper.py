@@ -147,6 +147,9 @@ def _is_caption_wrapper(p) -> bool:
 def get_body_text(page) -> str:
     """Return the article's paragraphs, cleaned and de-duplicated."""
     paragraphs = page.css("article p")
+    
+    if not paragraphs:
+        paragraphs = page.css(".post__content .article-content p")
 
     seen, chunks = set(), []
     for p in paragraphs:
