@@ -8,6 +8,10 @@ const feedPositionKey = "reelNews.feedPosition";
 const lastReadPositionKey = "reelNews.lastReadPosition";
 
 if (feed) {
+    document.getElementById("refresh-feed")?.addEventListener("click", () => {
+        window.location.reload();
+    });
+
     // Retrieve the resume reading prompt and its buttons.
     const resumePrompt = document.getElementById("resume-reading-prompt");
     const resumeButton = document.getElementById("resume-reading");
