@@ -1,55 +1,104 @@
 import os
+import json
 from typing import Literal
 
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from pathlib import Path
 
 # Load local settings so the Gemini key is available to the Python process
 load_dotenv()
 
 # Find the prompt relative to this file so it works from any directory.
-PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "classify_bias.md"
+PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "classify_bias.json"
+
+# Classification labels based on article type
+PoliticalLabel = Literal[
+    "Left", "Lean left", "Center", "Lean right", "Right"
+]
+
+NonPoliticalLabel = Literal[
+    "Positive bias", "Negative bias", "Neutral"
+]
 
 class ArticleBias(BaseModel):
     """Define the response field and allowed labels for Gemini."""
 
-    # Center means the political coverage was assessable with no clear leaning
-    # Unclear means the article did not support a political rating
-    label: Literal["Left", "Lean left", "Center", "Lean right", "Right", "Unclear"]
+    # Unclear label can apply to any type of article
+    label: PoliticalLabel | NonPoliticalLabel | Literal["Unclear"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    is_political: bool
 
-
-def classify_article(title: str, text: str) -> str:
-    """Return a political framing label for one source article.
-
-    Return "Unclear" when the article does not support a political rating.
-    """
+def classify_article(title: str,
+                     text: str,
+                     feedback: str | None = None
+) -> ArticleBias:
+    """Determine article context, framing label, and confidence score."""
 
     # Require article body text before making an API call
     if not text.strip():
         raise ValueError("Article text is required.")
 
-    # Read the team's classification instructions from the shared prompt file.
-    prompt = PROMPT_PATH.read_text(encoding="utf-8")
+    # Load classification questions and criteria
+    questions = json.loads(PROMPT_PATH.read_text(encoding="utf-8"))
 
-    # Use the same API key as story generation
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-
-    # Identify the original headline and body so Gemini can weigh them separately
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=f"Article headline:\n{title}\n\nArticle body:\n{text}",
-        config=types.GenerateContentConfig(
-            system_instruction=prompt,
-            response_mime_type="application/json",
-            response_schema=ArticleBias,
-        ),
+    # Initialize Gemini client
+    client = genai.Client(
+        api_key=os.environ["GEMINI_API_KEY"],
+        http_options={"api_version": "v1beta"}
     )
 
-    # A parsing failure is an error. Unclear is a valid classification
-    if not isinstance(response.parsed, ArticleBias):
-        raise ValueError("Gemini returned an invalid article bias response.")
+    # Prepare article content for classification
+    article_input = f"Article headline:\n{title}\n\nArticle body:\n{text}"
 
-    return response.parsed.label
+    # Include optional administrator feedback for reclassification
+    if feedback and feedback.strip():
+        article_input += (
+            f"\n\nAdministrator feedback:\n{feedback.strip()}"
+            "\nConsider this feedback when reevaluating the article, "
+            "but base the final classification on the article itself."
+        )
+
+    # Evaluate all classification questions in a single API request
+    response = client.decisions.create(
+        model="gemini-decision-1",
+        input=[
+            {
+                "type": "text",
+                "text": article_input # Allows feedback to be incorporated
+            }
+        ],
+        questions=questions
+    )
+
+    # Verify that Gemini returned all required classification results
+    required_answers = {
+        "is_political",
+        "political_framing",
+        "nonpolitical_framing"
+    }
+
+    if not response.answers or not required_answers.issubset(response.answers):
+        raise ValueError("Incomplete article classification response.")
+
+    # Determine whether the article is political
+    context = response.answers["is_political"].choice
+
+    if context not in ("Political", "Nonpolitical"):
+        raise ValueError("Invalid article context.")
+
+    is_political = context == "Political"
+
+    # Select the appropriate classification system
+    if is_political:
+        result = response.answers["political_framing"]
+    else:
+        result = response.answers["nonpolitical_framing"]
+
+    # Validate and return classification results
+    return ArticleBias(
+        label=result.choice,
+        confidence=result.confidence,
+        is_political=is_political
+    )

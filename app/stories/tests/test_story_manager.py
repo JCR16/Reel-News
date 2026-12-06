@@ -19,8 +19,10 @@ from stories.services.story_manager import (
     generate_and_save_story,
     generate_and_save_revision,
     regenerate_rejected_revision,
+    get_or_classify_article_bias,
 )
 
+from stories.services.bias_classifier import ArticleBias
 
 class StoryCreationTests(SimpleTestCase):
     """Story and Revision Creation"""
@@ -540,9 +542,16 @@ class StoryGenerationTests(SimpleTestCase):
             },
         ]
 
+        # Simulate the structured article classification response.
+        self.bias_result = ArticleBias(
+            label="Center",
+            confidence=0.85,
+            is_political=True,
+        )
+
         # Expected article data after framing classification.
         self.classified_articles = [
-            {**article, "bias_label": "Center"}
+            {**article, "bias_result": self.bias_result}
             for article in self.articles
         ]
 
@@ -605,7 +614,7 @@ class StoryGenerationTests(SimpleTestCase):
         # database queries and external AI requests.
         bias_patcher = patch(
             "stories.services.story_manager.get_or_classify_article_bias",
-            return_value="Center",
+            return_value=self.bias_result,
         )
 
         self.mock_classify_bias = bias_patcher.start()
@@ -838,9 +847,16 @@ class RevisionGenerationTests(SimpleTestCase):
             },
         ]
 
+        # Simulate the structured article classification response.
+        self.bias_result = ArticleBias(
+            label="Center",
+            confidence=0.85,
+            is_political=True,
+        )
+
         # Expected article data after framing classification.
         self.classified_articles = [
-            {**article, "bias_label": "Center"}
+            {**article, "bias_result": self.bias_result}
             for article in self.articles
         ]
 
@@ -919,7 +935,7 @@ class RevisionGenerationTests(SimpleTestCase):
         # database queries and external AI requests.
         bias_patcher = patch(
             "stories.services.story_manager.get_or_classify_article_bias",
-            return_value="Center",
+            return_value=self.bias_result,
         )
 
         self.mock_classify_bias = bias_patcher.start()
@@ -1397,6 +1413,12 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
             },
         ]
 
+        # Expected article data when existing classifications are preserved.
+        self.classified_articles = [
+            {**article, "bias_result": None}
+            for article in self.articles
+        ]
+
         self.article_records = []
         self.article_links = []
         self.stored_texts = []
@@ -1477,6 +1499,13 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
 
         self.mock_generate.return_value = self.generated
         self.mock_create_revision.return_value = self.new_revision
+
+        # Mock article framing classification to preserve existing
+        # classifications and avoid database queries and AI requests.
+        self.mock_classify_bias = self.start_patch(
+            "get_or_classify_article_bias"
+        )
+        self.mock_classify_bias.return_value = None
 
     def assert_no_regeneration_writes(self):
         # Shared assertions for unsuccessful regeneration attempts.
@@ -1579,12 +1608,12 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
                 call(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[0],
+                    self.classified_articles[0],
                 ),
                 call(
                     self.locked_story,
                     self.new_revision,
-                    self.articles[1],
+                    self.classified_articles[1],
                 ),
             ],
         )
@@ -1971,7 +2000,7 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
         self.mock_link_article.assert_called_once_with(
             self.locked_story,
             self.new_revision,
-            self.articles[0],
+            self.classified_articles[0],
         )
 
         # The story must not return to Draft after failed linking.
@@ -2004,3 +2033,408 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
 
         # Only articles from the rejected revision should be checked.
         self.mock_cleanup.assert_called_once_with([10, 20])
+
+class ArticleBiasClassificationTests(SimpleTestCase):
+    """Article Bias Classification and Reclassification"""
+
+    def setUp(self):
+        # Define sample article data.
+        self.article_data = {
+            "title": "Council approves proposal",
+            "text": "The council approved the proposal.",
+            "link": "https://example.com/article",
+            "publisher_id": 1,
+        }
+
+        # Simulate an existing article and classification result.
+        self.article = MagicMock()
+
+        self.bias_result = ArticleBias(
+            label="Center",
+            confidence=0.85,
+            is_political=True,
+        )
+
+        # Mock article lookup to prevent database queries.
+        lookup_patch = patch(
+            "stories.services.story_manager.find_existing_article"
+        )
+        self.mock_lookup = lookup_patch.start()
+        self.addCleanup(lookup_patch.stop)
+
+        # Mock classification to prevent Gemini API requests.
+        classifier_patch = patch(
+            "stories.services.story_manager.classify_article"
+        )
+        self.mock_classify = classifier_patch.start()
+        self.addCleanup(classifier_patch.stop)
+
+        self.mock_classify.return_value = self.bias_result
+
+    def test_classify_new_article(self):
+        """Automatically classify a new article"""
+
+        # Simulate an article that does not exist in the database.
+        self.mock_lookup.return_value = None
+
+        result = get_or_classify_article_bias(self.article_data)
+
+        # Verify that the article text is used for lookup.
+        self.mock_lookup.assert_called_once_with(
+            self.article_data["text"]
+        )
+
+        # Verify that the new article is classified without feedback.
+        self.mock_classify.assert_called_once_with(
+            title=self.article_data["title"],
+            text=self.article_data["text"],
+            feedback=None,
+        )
+
+        self.assertEqual(result, self.bias_result)
+
+    def test_classify_existing_unrated_article(self):
+        """Automatically classify an existing unrated article"""
+
+        # Test both missing and empty classification labels.
+        self.mock_lookup.return_value = self.article
+
+        for label in [None, ""]:
+            with self.subTest(label=label):
+                self.article.biascategory = label
+                self.mock_classify.reset_mock()
+
+                result = get_or_classify_article_bias(
+                    self.article_data
+                )
+
+                # Verify that an existing article without a
+                # classification is automatically classified.
+                self.mock_classify.assert_called_once_with(
+                    title=self.article_data["title"],
+                    text=self.article_data["text"],
+                    feedback=None,
+                )
+
+                self.assertEqual(result, self.bias_result)
+
+    def test_preserve_existing_classification(self):
+        """Preserve existing article classifications"""
+
+        self.mock_lookup.return_value = self.article
+
+        # Include Unclear because it is a valid existing classification.
+        for label in ["Center", "Lean left", "Neutral", "Unclear"]:
+            with self.subTest(label=label):
+                self.article.biascategory = label
+
+                result = get_or_classify_article_bias(
+                    self.article_data
+                )
+
+                # Verify that no replacement classification is returned.
+                self.assertIsNone(result)
+
+        # Verify that no unnecessary API requests are made.
+        self.mock_classify.assert_not_called()
+
+    def test_reclassify_existing_article(self):
+        """Reclassify an existing article when explicitly requested"""
+
+        # Simulate an article with an existing classification.
+        self.article.biascategory = "Lean left"
+        self.mock_lookup.return_value = self.article
+
+        result = get_or_classify_article_bias(
+            self.article_data,
+            reclassify=True,
+        )
+
+        # Verify that the existing classification does not
+        # prevent an explicitly requested reclassification.
+        self.mock_classify.assert_called_once_with(
+            title=self.article_data["title"],
+            text=self.article_data["text"],
+            feedback=None,
+        )
+
+        self.assertEqual(result, self.bias_result)
+
+    def test_reclassify_with_feedback(self):
+        """Forward administrator feedback during reclassification"""
+
+        # Simulate an article with an existing classification.
+        self.article.biascategory = "Lean left"
+        self.mock_lookup.return_value = self.article
+
+        feedback = "Distinguish quoted opinions from article framing."
+
+        result = get_or_classify_article_bias(
+            self.article_data,
+            reclassify=True,
+            feedback=feedback,
+        )
+
+        # Verify that administrator feedback is forwarded
+        # to the classifier when reclassification is requested.
+        self.mock_classify.assert_called_once_with(
+            title=self.article_data["title"],
+            text=self.article_data["text"],
+            feedback=feedback,
+        )
+
+        self.assertEqual(result, self.bias_result)
+
+    def test_ignore_feedback_without_reclassification(self):
+        """Ignore feedback when reclassification is not requested"""
+
+        # Simulate a new article with unnecessary feedback.
+        self.mock_lookup.return_value = None
+
+        result = get_or_classify_article_bias(
+            self.article_data,
+            reclassify=False,
+            feedback="Reevaluate the article framing.",
+        )
+
+        # Verify that feedback is not forwarded during
+        # ordinary automatic classification.
+        self.mock_classify.assert_called_once_with(
+            title=self.article_data["title"],
+            text=self.article_data["text"],
+            feedback=None,
+        )
+
+        self.assertEqual(result, self.bias_result)
+
+    def test_classification_failure(self):
+        """Handle classification failures without interrupting generation"""
+
+        # Simulate a new article and an unsuccessful API request.
+        self.mock_lookup.return_value = None
+        self.mock_classify.side_effect = RuntimeError(
+            "API unavailable"
+        )
+
+        # Capture the warning generated by the classification helper.
+        with self.assertLogs(
+            "stories.services.story_manager",
+            level="WARNING",
+        ) as logs:
+            result = get_or_classify_article_bias(
+                self.article_data
+            )
+
+        # Verify that classification failure returns None
+        # instead of propagating the exception.
+        self.assertIsNone(result)
+
+        # Verify that the classification failure is logged.
+        self.assertIn(
+            "Article bias classification failed (RuntimeError).",
+            logs.output[0],
+        )
+
+class ArticleBiasPersistenceTests(SimpleTestCase):
+    """Article Bias Classification Persistence"""
+
+    def start_patch(self, target):
+        # Mock dependencies and automatically remove patches
+        # after each test.
+        patcher = patch(
+            f"stories.services.story_manager.{target}"
+        )
+        mock = patcher.start()
+        self.addCleanup(patcher.stop)
+        return mock
+
+    def setUp(self):
+        # Simulate the story, revision, publisher, and article.
+        self.story = MagicMock()
+        self.revision = MagicMock()
+        self.revision.revisionnum = 1
+        self.publisher = MagicMock()
+        self.article = MagicMock()
+        self.link = MagicMock()
+
+        # Define a new classification result.
+        self.bias_result = ArticleBias(
+            label="Center",
+            confidence=0.85,
+            is_political=True,
+        )
+
+        # Define sample article data with classification results.
+        self.article_data = {
+            "title": "Council approves proposal",
+            "link": "https://example.com/article",
+            "text": "The council approved the proposal.",
+            "publisher_id": 1,
+            "bias_result": self.bias_result,
+        }
+
+        # Mock database operations to avoid accessing PostgreSQL.
+        self.mock_publisher = self.start_patch("Publisher")
+        self.mock_article = self.start_patch("Article")
+        self.mock_article_text = self.start_patch("ArticleText")
+        self.mock_revision_article = self.start_patch("RevisionArticle")
+
+        self.mock_get_article = self.start_patch(
+            "get_or_create_article"
+        )
+
+        # Configure publisher retrieval and article lookup.
+        self.mock_publisher.objects.get.return_value = self.publisher
+        self.mock_get_article.return_value = self.article
+
+        # Simulate retrieving the locked Article record.
+        self.mock_article.objects.select_for_update.return_value.get.return_value = (
+            self.article
+        )
+
+        # Simulate creating the article-revision relationship.
+        self.mock_revision_article.objects.get_or_create.return_value = (
+            self.link,
+            True,
+        )
+
+    def test_save_new_classification(self):
+        """Save classification results for an unrated article"""
+
+        # Simulate an article without an existing classification.
+        self.article.biascategory = None
+
+        result = link_revision_article(
+            self.story,
+            self.revision,
+            self.article_data,
+        )
+
+        # Verify that all classification metadata is assigned.
+        self.assertEqual(self.article.biascategory, "Center")
+        self.assertEqual(self.article.biasconfidence, 0.85)
+        self.assertTrue(self.article.ispolitical)
+        self.assertEqual(
+            self.article.biassource,
+            "Reel News (Gemini)",
+        )
+        self.assertIsNone(self.article.biasjustification)
+
+        # Verify that only classification-related fields are saved.
+        self.article.save.assert_called_once_with(
+            update_fields=[
+                "biascategory",
+                "biasconfidence",
+                "ispolitical",
+                "biassource",
+                "biasjustification",
+            ]
+        )
+
+        # Verify that the article-revision relationship is returned.
+        self.assertEqual(result, self.link)
+
+    def test_preserve_existing_classification(self):
+        """Preserve stored classification without reclassification"""
+
+        # Simulate an article with existing classification metadata.
+        self.article.biascategory = "Lean left"
+        self.article.biasconfidence = 0.75
+        self.article.ispolitical = True
+        self.article.biassource = "Manual"
+        self.article.biasjustification = "Editorial assessment"
+
+        link_revision_article(
+            self.story,
+            self.revision,
+            self.article_data,
+        )
+
+        # Verify that the existing classification remains unchanged
+        # even when a new classification result is supplied.
+        self.assertEqual(self.article.biascategory, "Lean left")
+        self.assertEqual(self.article.biasconfidence, 0.75)
+        self.assertTrue(self.article.ispolitical)
+        self.assertEqual(self.article.biassource, "Manual")
+        self.assertEqual(
+            self.article.biasjustification,
+            "Editorial assessment",
+        )
+
+        # Verify that no classification update is saved.
+        self.article.save.assert_not_called()
+
+    def test_save_reclassification(self):
+        """Replace classification when reclassification is requested"""
+
+        # Simulate an article with an existing classification.
+        self.article.biascategory = "Lean left"
+        self.article.biasconfidence = 0.75
+        self.article.ispolitical = True
+        self.article.biassource = "Manual"
+        self.article.biasjustification = "Editorial assessment"
+
+        # Explicitly request reclassification.
+        self.article_data["reclassify"] = True
+
+        link_revision_article(
+            self.story,
+            self.revision,
+            self.article_data,
+        )
+
+        # Verify that the previous classification is replaced
+        # with the newly generated classification metadata.
+        self.assertEqual(self.article.biascategory, "Center")
+        self.assertEqual(self.article.biasconfidence, 0.85)
+        self.assertTrue(self.article.ispolitical)
+        self.assertEqual(
+            self.article.biassource,
+            "Reel News (Gemini)",
+        )
+
+        # Verify that outdated classification justification is removed.
+        self.assertIsNone(self.article.biasjustification)
+
+        # Verify that the updated classification is saved.
+        self.article.save.assert_called_once_with(
+            update_fields=[
+                "biascategory",
+                "biasconfidence",
+                "ispolitical",
+                "biassource",
+                "biasjustification",
+            ]
+        )
+
+    def test_missing_classification_result(self):
+        """Continue article linking without classification results"""
+
+        # Simulate an unsuccessful classification attempt.
+        self.article.biascategory = None
+        self.article_data["bias_result"] = None
+
+        result = link_revision_article(
+            self.story,
+            self.revision,
+            self.article_data,
+        )
+
+        # Verify that no classification is saved.
+        self.assertIsNone(self.article.biascategory)
+        self.article.save.assert_not_called()
+
+        # Verify that article text is still retained.
+        self.mock_article_text.objects.update_or_create.assert_called_once_with(
+            articleid=self.article,
+            defaults={"text": self.article_data["text"]},
+        )
+
+        # Verify that the article is still linked to the revision.
+        self.mock_revision_article.objects.get_or_create.assert_called_once_with(
+            articleid=self.article,
+            storyid=self.story,
+            revisionnum=self.revision.revisionnum,
+        )
+
+        self.assertEqual(result, self.link)
