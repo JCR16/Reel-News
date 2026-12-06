@@ -13,7 +13,7 @@
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=profile-popup">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=navigation-pill">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
@@ -121,26 +121,26 @@
         </div>
     </section>
 
-    <nav class="feed-menu" aria-label="Main navigation">
-        <button class="feed-menu-item" id="refresh-feed" type="button" aria-current="page">
+    <nav class="navigation-pill" aria-label="Main navigation">
+        <button class="navigation-pill-item" id="refresh-feed" type="button" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9m-2-4V3" />
             </svg>
             Feed
         </button>
-        <button class="feed-menu-item" type="button" disabled>
+        <button class="navigation-pill-item" type="button" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 4h14a1 1 0 0 1 1 1v2l-6 6v7l-4-2v-5L4 7V5a1 1 0 0 1 1-1Z" />
             </svg>
             Topics
         </button>
-        <button class="feed-menu-item" type="button" disabled>
+        <button class="navigation-pill-item" type="button" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-5-7 5V5a1 1 0 0 1 1-1Z" />
             </svg>
             Saved
         </button>
-        <button class="feed-menu-item" id="feed-profile-toggle" type="button"
+        <button class="navigation-pill-item" id="feed-profile-toggle" type="button"
                 {% if feed_unavailable %}disabled{% else %}aria-expanded="false" aria-controls="feed-profile-popup"{% endif %}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="7" r="4" />
