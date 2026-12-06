@@ -201,6 +201,27 @@ class Article(models.Model):
         null=True,
     )
 
+    # Confidence in the assigned article framing classification (0.0-1.0).
+    biasconfidence = models.FloatField(
+        db_column="biasConfidence",
+        blank=True,
+        null=True,
+    )
+
+    # Indicates whether the article contains political subject matter.
+    ispolitical = models.BooleanField(
+        db_column="isPolitical",
+        blank=True,
+        null=True,
+    )
+
+    # Explanation of the assigned article framing classification.
+    biasjustification = models.TextField(
+        db_column="biasJustification",
+        blank=True,
+        null=True,
+    )
+
     class Meta:
         managed = False
         db_table = "article"
