@@ -1,4 +1,5 @@
 
+from django.contrib.auth.views import redirect_to_login
 from django.db import InterfaceError, OperationalError
 from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower, Trim
@@ -6,13 +7,20 @@ from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
+
 def feed(request):
+    saved_only = request.GET.get("filter") == "saved"
     try:
-        stories = _load_feed_stories(request)
+        if saved_only and not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        stories = _load_feed_stories(request, saved_only=saved_only)
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
-    return render(request, "stories/feed.html", {"stories": stories})
+    context = {"stories": stories}
+    if saved_only:
+        context["saved_only"] = True
+    return render(request, "stories/feed.html", context)
 
 
 def _revision_source_count():
@@ -23,13 +31,25 @@ def _revision_source_count():
     return Coalesce(Subquery(source_counts), 0)
 
 
-def _load_feed_stories(request):
-    # Only published stories with a published revision
-    # should appear in the public feed.
-    stories = Story.objects.filter(
-        status="Published",
-        publishedrevisionnum__isnull=False,
-    ).order_by("storyid")
+def _load_feed_stories(request, *, saved_only=False):
+    bookmarked_ids = set()
+    if saved_only:
+        # The bookmark service includes publicly accessible archived stories
+        # and orders bookmarks from newest to oldest.
+        story_entries = (
+            (bookmark.storyid, bookmark.datecreated)
+            for bookmark in get_bookmarks(request.user)
+        )
+    else:
+        stories = Story.objects.filter(
+            status="Published",
+            publishedrevisionnum__isnull=False,
+        ).order_by("storyid")
+        if request.user.is_authenticated:
+            bookmarked_ids = set(
+                get_bookmarks(request.user).values_list("storyid_id", flat=True)
+            )
+        story_entries = ((story, None) for story in stories)
 
     results = []
     source_count = _revision_source_count()
@@ -39,18 +59,7 @@ def _load_feed_stories(request):
         status="Published",
     )
 
-    # Retrieve the authenticated user's bookmarked story IDs.
-    # Anonymous users start with an empty set.
-    bookmarked_ids = set()
-
-    if request.user.is_authenticated:
-        bookmarked_ids = set(
-            get_bookmarks(request.user).values_list(
-                "storyid_id", flat=True
-            )
-        )
-
-    for story in stories:
+    for story, saved_date in story_entries:
 
         # Retrieve the published revision, even if a newer
         # working revision exists.
@@ -67,7 +76,7 @@ def _load_feed_stories(request):
         if revision is None:
             continue
 
-        results.append({
+        entry = {
             "id": story.storyid,
             "headline": revision.headline,
             "summary": revision.summary,
@@ -77,12 +86,15 @@ def _load_feed_stories(request):
             "is_updated": revision.is_updated,
 
             # Whether the user has already bookmarked this story.
-            "bookmarked": story.storyid in bookmarked_ids,
+            "bookmarked": saved_only or story.storyid in bookmarked_ids,
 
             # All stories reaching this point are publicly
             # available, so only authentication is required.
             "can_bookmark": request.user.is_authenticated,
-        })
+        }
+        if saved_only:
+            entry["saved_date"] = saved_date
+        results.append(entry)
 
     return results
 

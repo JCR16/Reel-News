@@ -1,0 +1,28 @@
+<span class="article-meta">
+    {% if story.revision_date %}
+        <span class="article-meta-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true">
+                {% if story.is_updated %}
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v5l3 2" />
+                {% else %}
+                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                    <path d="M7 3v4m10-4v4M3 10h18m-14 4h2m3 0h2m3 0h1m-11 4h2m3 0h2" />
+                {% endif %}
+            </svg>
+            <span>{% if story.is_updated %}Updated {% endif %}<time datetime="{{ story.revision_date|date:'Y-m-d' }}">{{ story.revision_date|date:"M j, Y" }}</time></span>
+        </span>
+        <span aria-hidden="true">·</span>
+    {% endif %}
+    <span class="article-meta-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+             stroke-linejoin="round" aria-hidden="true">
+            <rect x="7" y="2" width="14" height="17" rx="2" />
+            <path d="M7 6H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M11 7h6m-6 4h6m-6 4h3" />
+        </svg>
+        <span>{{ story.source_count }} Source{{ story.source_count|pluralize }}</span>
+    </span>
+</span>

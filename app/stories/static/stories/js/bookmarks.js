@@ -10,6 +10,7 @@
 document.addEventListener("DOMContentLoaded", () => {
     // Retrieve all bookmark buttons on the page.
     const buttons = document.querySelectorAll(".bookmark-button");
+    const isSavedPage = document.querySelector(".saved-stories") !== null;
 
     // No bookmark functionality is needed if no buttons exist.
     if (buttons.length === 0) {
@@ -29,7 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         // Refresh the bookmark state of each button.
-        await Promise.all(Array.from(buttons, async (button) => {
+        const bookmarkStates = await Promise.all(Array.from(buttons, async (button) => {
             // Prevent interactions while retrieving the current state.
             button.disabled = true;
 
@@ -61,6 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     "aria-pressed",
                     String(data.bookmarked)
                 );
+                return data.bookmarked;
 
             } catch (error) {
                 // Preserve the existing state if synchronization fails.
@@ -71,6 +73,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 button.disabled = false;
             }
         }));
+        if (isSavedPage && bookmarkStates.includes(false)) {
+            window.location.reload();
+        }
     });
 
     // Attach a click handler to each bookmark button.
@@ -118,6 +123,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     "aria-pressed",
                     String(data.bookmarked)
                 );
+                if (isSavedPage && !data.bookmarked) {
+                    window.location.reload();
+                }
 
             } catch (error) {
                 // Preserve the previous bookmark state if the request fails.
