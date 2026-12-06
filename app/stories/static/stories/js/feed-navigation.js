@@ -12,6 +12,35 @@ if (feed) {
         window.location.reload();
     });
 
+    const profileToggle = document.getElementById("feed-profile-toggle");
+    const profilePopup = document.getElementById("feed-profile-popup");
+
+    if (profileToggle && profilePopup) {
+        function setProfileOpen(open) {
+            profileToggle.setAttribute("aria-expanded", String(open));
+            profilePopup.hidden = !open;
+        }
+
+        profileToggle.addEventListener("click", () => {
+            setProfileOpen(profilePopup.hidden);
+        });
+
+        document.addEventListener("click", (event) => {
+            if (!profilePopup.hidden && !profilePopup.contains(event.target) &&
+                !profileToggle.contains(event.target)) {
+                setProfileOpen(false);
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !profilePopup.hidden) {
+                event.preventDefault();
+                setProfileOpen(false);
+                profileToggle.focus();
+            }
+        });
+    }
+
     // Retrieve the resume reading prompt and its buttons.
     const resumePrompt = document.getElementById("resume-reading-prompt");
     const resumeButton = document.getElementById("resume-reading");
