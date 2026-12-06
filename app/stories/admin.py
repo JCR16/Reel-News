@@ -7,16 +7,20 @@ from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils.html import format_html_join, format_html
 from django.utils.safestring import mark_safe
-from django.http import Http404, HttpResponseNotAllowed
+from django.http import Http404, HttpResponseNotAllowed, JsonResponse
 from django.core.exceptions import PermissionDenied
 
 from django.db import transaction
 from django.db.models import F, Q
 
+
 from .services.story_archiving import (
     archive_story,
     restore_story,
 )
+
+from .services.article_manager import find_existing_article
+
 from .services.story_manager import (
     generate_and_save_story,
     generate_and_save_revision,
@@ -323,6 +327,13 @@ class StoryAdmin(admin.ModelAdmin):
         urls = super().get_urls()
 
         custom_urls = [
+            # Check whether an article already exists and has a classification.
+            path(
+                "check-article/",
+                self.admin_site.admin_view(self.check_article_view),
+                name="stories_story_check_article",
+            ),
+
             # Generate a completely new story.
             path(
                 "generate/",
@@ -380,6 +391,45 @@ class StoryAdmin(admin.ModelAdmin):
         # Custom URLs must come before Django's default URLs.
         return custom_urls + urls
 
+    def check_article_view(self, request):
+        """
+        Check whether an article already exists and retrieve
+        its current bias classification.
+        """
+
+        # Only allow POST requests.
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+
+        # Verify that the administrator has permission.
+        if not self.has_change_permission(request):
+            return JsonResponse({"error": "Permission denied."}, status=403)
+
+        # Retrieve the article text submitted by the admin interface.
+        text = request.POST.get("text", "").strip()
+
+        # Avoid checking the database if no article text was provided.
+        if not text:
+            return JsonResponse({"status": "empty"})
+
+        # Check for an existing article using its content hash.
+        article = find_existing_article(text)
+
+        # New article.
+        if article is None:
+            return JsonResponse({"status": "new"})
+
+        # Existing article without a classification.
+        if not article.biascategory:
+            return JsonResponse({"status": "unrated"})
+
+        # Existing article with a classification.
+        return JsonResponse({
+            "status": "existing",
+            "label": article.biascategory,
+            "confidence": article.biasconfidence,
+        })
+
     def get_actions(self, request):
         """
         Replace Django's default bulk deletion action with
@@ -423,6 +473,8 @@ class StoryAdmin(admin.ModelAdmin):
                         "link": data["link"],
                         "publisher_id": data["publisher"].publisherid,
                         "text": data["text"],
+                        "reclassify": data["reclassify"],
+                        "feedback": data["bias_feedback"],
                     })
 
                 try:
@@ -692,6 +744,8 @@ class StoryAdmin(admin.ModelAdmin):
                         "link": data["link"],
                         "publisher_id": data["publisher"].publisherid,
                         "text": data["text"],
+                        "reclassify": data["reclassify"],
+                        "feedback": data["bias_feedback"],
                     })
 
                 try:

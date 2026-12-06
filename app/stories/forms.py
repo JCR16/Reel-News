@@ -21,6 +21,22 @@ class ArticleInputForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 8}),
     )
 
+    # Allow administrators to explicitly request article reclassification
+    reclassify = forms.BooleanField(
+        label="Reclassify article",
+        required=False,
+        initial=False,
+        help_text="Reevaluate the article's existing bias classification.",
+    )
+
+    # Collect optional feedback for article reclassification
+    bias_feedback = forms.CharField(
+        label="Classification feedback",
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Optional feedback to consider when reclassifying the article.",
+    )
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
