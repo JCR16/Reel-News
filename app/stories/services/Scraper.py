@@ -206,7 +206,7 @@ def scrape_article(url: str) -> dict:
 #quick test
 
 if __name__ == "__main__":
-    test_url = "https://www.bbc.com/news/articles/c3174x15x75wo"
+    test_url = "placeholder"
     result = scrape_article(test_url)
 
     print(f"Headline:  {result['title']}")

@@ -20,6 +20,11 @@
  * - Standard CSS; no additional CSS libraries used in this file.
  */
 
+:root {
+  --feed-menu-height: 66px;
+  --feed-menu-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
 #center {
   width: 100%;
   height: 100%;
@@ -204,11 +209,17 @@
 .article-card-controls {
   position: absolute;
   inset-inline-end: 12px;
-  inset-block-end: 12px;
+  inset-block-end: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+@media (max-width: 420px) {
+  .article-card-controls {
+    inset-block-end: calc(var(--feed-menu-bottom) + var(--feed-menu-height) + 12px);
+  }
 }
 
 .article-card-controls :is(.bookmark-button, .share-button) {
@@ -265,43 +276,159 @@
   }
 }
 
-.account-bar {
+.feed-menu {
   position: fixed;
-  top: 14px;
-  right: 16px;
+  inset-inline-start: 50%;
+  inset-block-end: var(--feed-menu-bottom);
+  transform: translateX(-50%);
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #fff;
-  font-size: 14px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  width: min(238px, calc(100% - 24px));
+  height: var(--feed-menu-height);
+  padding-inline: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: #0a1118;
 }
 
-.account-bar form { margin: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .feed-menu:not(:hover):not(:has(:focus-visible, [aria-expanded="true"])) {
+    opacity: 0.4;
+  }
+}
 
-.account-link {
-  padding: 6px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
+.feed-menu-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #e7e9ec;
+  font: 12px/1.3 Inter, system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.feed-menu-item:disabled {
+  opacity: 1;
+}
+
+.feed-menu-item[aria-current="page"],
+.feed-menu-item[aria-expanded="true"] {
+  color: #60a5fa;
+}
+
+.feed-menu-item:not(:disabled) {
+  cursor: pointer;
+}
+
+.feed-menu-item:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+.feed-menu svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.feed-menu:has([aria-expanded="true"]) {
+  z-index: 101;
+}
+
+.feed-profile-popup {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 8px);
+  width: 220px;
+  max-width: 100%;
+  max-height: calc(100svh - var(--feed-menu-bottom) - var(--feed-menu-height) - 20px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #3b4a5b;
+  border-radius: 16px;
+  background: #111c2a;
+  color: #e7e9ec;
+  font-size: 14px;
+}
+
+.feed-profile-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 8px;
+  padding-block-end: 14px;
+  border-bottom: 1px solid #303e4e;
+  overflow-wrap: anywhere;
+}
+
+.feed-profile-avatar {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #263b4e;
+}
+
+.feed-profile-role {
+  display: block;
+  color: #c8d4e1;
+  font-size: 13px;
+}
+
+.feed-profile-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
 
-.account-link:hover { background: rgba(0, 0, 0, 0.7); }
+.feed-profile-action:hover,
+.feed-profile-action:focus-visible {
+  background: #223447;
+}
 
-.account-icon-link {
-  display: inline-flex;
-  padding: 6px;
+.feed-profile-action:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: -2px;
+}
+
+.feed-profile-action svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.feed-profile-chevron {
+  margin-inline-start: auto;
+  color: #a9bfd2;
 }
 
 /* Resume reading prompt */
 .resume-reading-prompt {
     position: fixed;
-    bottom: 24px;
+    bottom: calc(var(--feed-menu-bottom) + var(--feed-menu-height) + 12px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 100;
