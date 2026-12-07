@@ -12,15 +12,15 @@
     <title>Reel News</title>
 
     <!-- Reel News CSS -->
-    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-card-source-count">
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=feed-nav-actions">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=saved-stories" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
     <!-- Summary expansion JavaScript -->
-    <script src="{% static 'stories/js/summary-toggle.js' %}" defer></script>
+    <script src="{% static 'stories/js/summary-toggle.js' %}?v=fit-expanded-summary" defer></script>
     <!-- Feed navigation JavaScript -->
-    <script src="{% static 'stories/js/feed-navigation.js' %}?v=saved-stories" defer></script>
+    <script src="{% static 'stories/js/feed-navigation.js' %}?v=feed-nav-actions" defer></script>
 
 </head>
 
@@ -98,6 +98,9 @@
     </section>
     {% endif %}
 
+    {% if not saved_only %}
+        <div class="feed-story-actions" role="group" aria-label="Current story actions"></div>
+    {% endif %}
     <nav class="navigation-pill" aria-label="Main navigation">
         {% if saved_only %}
         <a class="navigation-pill-item" href="{% url 'feed' %}">

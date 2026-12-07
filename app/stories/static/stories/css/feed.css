@@ -161,7 +161,7 @@
 
 .saved-stories-content .bookmark-button {
   grid-area: bookmark;
-  color: #60a5fa;
+  color: var(--bookmark-saved-color);
 }
 
 .saved-stories-card h2 {
@@ -432,14 +432,42 @@
   gap: 6px;
 }
 
-.article-card-controls {
+.article-card > .article-card-controls {
+  display: none;
+}
+
+.feed-story-actions,
+.feed-story-actions + .navigation-pill {
+  width: min(238px, calc(100% - 120px));
+}
+
+.feed-story-actions {
+  position: fixed;
+  inset-inline-start: 50%;
+  inset-block-end: calc(var(--navigation-pill-bottom) + (var(--navigation-pill-height) - 44px) / 2);
+  height: 44px;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.feed-story-actions :is(.bookmark-button, .article-share) {
   position: absolute;
-  inset-inline-end: 12px;
-  inset-block-end: calc(var(--navigation-pill-bottom) + var(--navigation-pill-height) + 12px);
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  inset-block-start: 0;
+  pointer-events: auto;
+}
+
+.feed-story-actions .bookmark-button {
+  inset-inline-end: calc(100% + 8px);
+}
+
+.feed-story-actions .article-share {
+  inset-inline-start: calc(100% + 8px);
+}
+
+.feed-story-actions .article-share-status {
+  inset-block-end: calc(100% + 4px);
+  inset-inline-end: 0;
 }
 
 .article-card-controls :is(.bookmark-button, .share-button) {
