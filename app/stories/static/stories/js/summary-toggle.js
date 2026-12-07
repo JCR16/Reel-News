@@ -20,17 +20,48 @@ function getFirstSentence(text) {
     return text;
 }
 
-function setSummaryExpanded(summary, isExpanded) {
-    summary.content.textContent = isExpanded
-        ? summary.fullText
-        : summary.preview;
-    summary.toggle.textContent = isExpanded ? "<-" : "...";
-    summary.toggle.setAttribute("aria-expanded", String(isExpanded));
-    summary.toggle.setAttribute(
+function setSummaryExpanded(summary, isExpanded, animate = true) {
+    const { element, content, toggle } = summary;
+    const startHeight = element.getBoundingClientRect().height;
+    summary.expansion?.cancel();
+
+    content.textContent = summary.preview;
+
+    if (isExpanded) {
+        const marker = document.createElement("span");
+        const markerLabel = "Summary preview ended here.";
+        marker.className = "summary-continuation-marker";
+        marker.textContent = "◆";
+        marker.title = markerLabel;
+        marker.setAttribute("role", "img");
+        marker.setAttribute("aria-label", markerLabel);
+        const continuation = summary.fullText.slice(summary.preview.length);
+        const [highlightedPrefix, spacing, words] = continuation.match(/^(\s*)(\S+(?:\s+\S+){0,3})/);
+        const highlight = document.createElement("span");
+        highlight.className = "summary-continuation-highlight";
+        highlight.textContent = words;
+        content.append("\u00a0", marker, spacing, highlight, continuation.slice(highlightedPrefix.length));
+    }
+
+    toggle.textContent = isExpanded ? "<-" : "...";
+    toggle.setAttribute("aria-expanded", String(isExpanded));
+    toggle.setAttribute(
         "aria-label",
         isExpanded ? "Show less of summary" : "Show full summary"
     );
     fitSummary(summary, isExpanded);
+
+    if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const endHeight = element.getBoundingClientRect().height;
+
+        summary.expansion = element.animate(
+            [
+                { height: `${startHeight}px`, overflow: "hidden" },
+                { height: `${endHeight}px`, overflow: "hidden" }
+            ],
+            { duration: 240, easing: isExpanded ? "ease-out" : "ease-in-out" }
+        );
+    }
 }
 
 const summaryFeed = document.querySelector(".feed");
@@ -78,7 +109,7 @@ function collapseSummariesOutside(activeCard) {
             summary.toggle.getAttribute("aria-expanded") === "true" &&
             !activeCard.contains(summary.element)
         ) {
-            setSummaryExpanded(summary, false);
+            setSummaryExpanded(summary, false, false);
         }
     });
 }
@@ -121,6 +152,7 @@ document.querySelectorAll(".article-summary").forEach((summary) => {
 window.addEventListener("resize", () => {
     expandableSummaries.forEach((summary) => {
         if (summary.toggle.getAttribute("aria-expanded") === "true") {
+            summary.expansion?.cancel();
             fitSummary(summary, true);
         }
     });
