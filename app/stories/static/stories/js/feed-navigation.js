@@ -37,6 +37,26 @@ if (profileToggle && profilePopup) {
 }
 
 if (feed) {
+    const storyActions = document.querySelector(".feed-story-actions");
+    let activeStoryCard = null;
+
+    function showStoryActions(card) {
+        if (!card || card === activeStoryCard) {
+            return;
+        }
+
+        const controls = card.querySelector(".article-card-controls");
+
+        if (activeStoryCard) {
+            activeStoryCard.append(storyActions.firstElementChild);
+        }
+
+        storyActions.append(controls);
+        activeStoryCard = card;
+    }
+
+    showStoryActions(feed.querySelector(".article-card[data-story-id]"));
+
     document.getElementById("refresh-feed")?.addEventListener("click", () => {
         window.location.reload();
     });
@@ -296,6 +316,9 @@ if (feed) {
                 if (!entry.target.dataset.storyId) {
                     return;
                 }
+
+                collapseSummariesOutside(entry.target);
+                showStoryActions(entry.target);
 
                 // Capture the position of the visible story.
                 const position = getStoryPosition(entry.target);

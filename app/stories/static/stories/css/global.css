@@ -92,6 +92,7 @@ p {
 
 /* Bookmark toggle button */
 .bookmark-button {
+  --bookmark-saved-color: #60a5fa;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,6 +114,7 @@ p {
 
 /* Fill the icon when the story is bookmarked */
 .bookmark-button[aria-pressed="true"] svg {
+  color: var(--bookmark-saved-color);
   fill: currentColor;
 }
 

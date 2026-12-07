@@ -30,18 +30,58 @@ function setSummaryExpanded(summary, isExpanded) {
         "aria-label",
         isExpanded ? "Show less of summary" : "Show full summary"
     );
+    fitSummary(summary, isExpanded);
 }
 
-function summaryPushesActionsOutsideCard(summary) {
-    const card = summary.element.closest(".article-card");
-    const action = card?.querySelector(".article-action");
+const summaryFeed = document.querySelector(".feed");
+const summaryNavigation = document.querySelector(".navigation-pill");
 
-    return action &&
-        action.getBoundingClientRect().bottom >
-        card.getBoundingClientRect().bottom;
+function fitSummary(summary, isExpanded) {
+    const { element, card, action } = summary;
+    element.style.fontSize = "";
+    element.style.maxHeight = "";
+    element.style.overflowY = "";
+    element.removeAttribute("tabindex");
+
+    if (!isExpanded || !card || !action || !summaryFeed || !summaryNavigation) {
+        return;
+    }
+
+    // Reserve the space occupied by the pill when this card is snapped into place.
+    const navigationSpace = summaryFeed.getBoundingClientRect().bottom
+        - summaryNavigation.getBoundingClientRect().top;
+    const actionLimit = card.getBoundingClientRect().bottom - navigationSpace - 8;
+    const minimumFontSize = 12;
+    let fontSize = parseFloat(getComputedStyle(element).fontSize);
+    let actionBottom = action.getBoundingClientRect().bottom;
+
+    while (actionBottom > actionLimit && fontSize > minimumFontSize) {
+        fontSize = Math.max(minimumFontSize, fontSize - 1);
+        element.style.fontSize = `${fontSize}px`;
+        actionBottom = action.getBoundingClientRect().bottom;
+    }
+
+    if (actionBottom > actionLimit) {
+        const summaryHeight = element.getBoundingClientRect().height;
+        const availableHeight = Math.max(0, summaryHeight - (actionBottom - actionLimit));
+        element.style.maxHeight = `${availableHeight}px`;
+        element.style.overflowY = "auto";
+        element.tabIndex = 0;
+    }
 }
 
 const expandableSummaries = [];
+
+function collapseSummariesOutside(activeCard) {
+    expandableSummaries.forEach((summary) => {
+        if (
+            summary.toggle.getAttribute("aria-expanded") === "true" &&
+            !activeCard.contains(summary.element)
+        ) {
+            setSummaryExpanded(summary, false);
+        }
+    });
+}
 
 document.querySelectorAll(".article-summary").forEach((summary) => {
     const content = summary.querySelector(".article-summary-text");
@@ -60,8 +100,11 @@ document.querySelectorAll(".article-summary").forEach((summary) => {
 
     content.textContent = preview;
     toggle.hidden = false;
+    const card = summary.closest(".article-card");
     const expandableSummary = {
         element: summary,
+        card,
+        action: card?.querySelector(".sources-link"),
         content,
         toggle,
         fullText,
@@ -75,24 +118,10 @@ document.querySelectorAll(".article-summary").forEach((summary) => {
     });
 });
 
-let previousWidth = window.innerWidth;
-let previousHeight = window.innerHeight;
-
 window.addEventListener("resize", () => {
-    const currentWidth = window.innerWidth;
-    const currentHeight = window.innerHeight;
-
-    if (currentWidth < previousWidth || currentHeight < previousHeight) {
-        expandableSummaries.forEach((summary) => {
-            if (
-                summary.toggle.getAttribute("aria-expanded") === "true" &&
-                summaryPushesActionsOutsideCard(summary)
-            ) {
-                setSummaryExpanded(summary, false);
-            }
-        });
-    }
-
-    previousWidth = currentWidth;
-    previousHeight = currentHeight;
+    expandableSummaries.forEach((summary) => {
+        if (summary.toggle.getAttribute("aria-expanded") === "true") {
+            fitSummary(summary, true);
+        }
+    });
 });
