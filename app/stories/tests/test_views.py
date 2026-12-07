@@ -562,6 +562,20 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
         self.assertEqual(self.mock_filter.call_count, 2)
 
+    def test_feed_orders_published_revisions_newest_first(self):
+        stories = [self.create_story(story_id) for story_id in (10, 20, 30)]
+        revisions = [self.create_revision("Headline", "Summary.") for _ in stories]
+        revisions[1].datecreated = datetime(2026, 12, 1)
+        revisions[2].datecreated = datetime(2026, 12, 5)
+        self.configure_feed(stories, revisions)
+
+        feed(self.create_request())
+
+        self.assertEqual(
+            [story["id"] for story in self.get_rendered_stories()],
+            [30, 20, 10],
+        )
+
     def test_feed_story_without_image(self):
         """Render a story without an associated image"""
 

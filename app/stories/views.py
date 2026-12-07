@@ -96,6 +96,12 @@ def _load_feed_stories(request, *, saved_only=False):
             entry["saved_date"] = saved_date
         results.append(entry)
 
+    if not saved_only:
+        results.sort(
+            key=lambda entry: (entry["revision_date"] is not None, entry["revision_date"]),
+            reverse=True,
+        )
+
     return results
 
 
