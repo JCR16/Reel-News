@@ -157,7 +157,15 @@ def story_detail(request, story_id, revision_num=None):
 
     # Retrieve the source articles associated with the
     # selected revision, including publisher information.
-    framing_order = ("left", "lean left", "center", "lean right", "right", "unclear")
+    framing_order = ("left",
+                     "lean left",
+                     "center",
+                     "lean right",
+                     "right",
+                     "positive bias",
+                     "neutral",
+                     "negative bias",
+                     "unclear")
     sources = RevisionArticle.objects.filter(
         storyid_id=story.storyid,
         revisionnum=revision.revisionnum,
