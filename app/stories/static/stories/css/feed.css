@@ -38,8 +38,9 @@
 }
 
 .saved-stories-page {
-  --saved-scroll-track: #0f253d;
-  background-color: #132f4d;
+  --saved-scroll-track: #0f1528;
+  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
+  background-attachment: fixed;
 }
 
 .saved-stories-page::before,
