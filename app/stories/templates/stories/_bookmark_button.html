@@ -1,13 +1,17 @@
 <button
     type="button"
     class="bookmark-button"
+    {% if guest_prompt %}
+    popovertarget="bookmark-account-prompt"
+    {% else %}
     data-story-id="{{ story_id }}"
     data-add-url="{% url 'add_bookmark' story_id %}"
     data-remove-url="{% url 'remove_bookmark' story_id %}"
     data-status-url="{% url 'bookmark_status' story_id %}"
     aria-pressed="{{ bookmarked|yesno:'true,false' }}"
+    {% endif %}
     aria-label="Bookmark story"
-    title="Toggle bookmark"
+    title="{% if guest_prompt %}Save this story{% else %}Toggle bookmark{% endif %}"
 >
     <!-- Bookmark icon -->
     <svg
@@ -21,6 +25,10 @@
         stroke-linejoin="round"
         aria-hidden="true"
     >
+        {% if feed_icon %}
+        <path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" />
+        {% else %}
         <path d="M6 3H18V21L12 17L6 21Z"/>
+        {% endif %}
     </svg>
 </button>

@@ -1,0 +1,11 @@
+<div id="{{ prompt_id }}" class="bookmark-account-prompt" popover
+     role="dialog" aria-labelledby="{{ prompt_id }}-title" aria-describedby="{{ prompt_id }}-description">
+    <div class="bookmark-account-header">
+        <h2 id="{{ prompt_id }}-title">{{ heading }}</h2>
+        <button type="button" class="bookmark-account-dismiss" popovertarget="{{ prompt_id }}"
+                popovertargetaction="hide" aria-label="Close account prompt">&times;</button>
+    </div>
+    <p id="{{ prompt_id }}-description">{{ description }}</p>
+    <a class="bookmark-account-login" href="{% url 'login' %}" autofocus>Log In</a>
+    <a class="bookmark-account-signup" href="{% url 'signup' %}">Create an Account</a>
+</div>
