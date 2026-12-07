@@ -21,7 +21,9 @@
  */
 
 :root {
-  --navigation-pill-height: 66px;
+  --navigation-pill-height: clamp(56px, 48px + 3vw, 66px);
+  --feed-action-size: calc(var(--navigation-pill-height) * 0.8);
+  --feed-action-gap: 8px;
   --navigation-pill-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -463,14 +465,14 @@
 
 .feed-story-actions,
 .feed-story-actions + .navigation-pill {
-  width: min(238px, calc(100% - 120px));
+  width: min(238px, calc(100% - 2 * (var(--feed-action-size) + var(--feed-action-gap) + 8px)));
 }
 
 .feed-story-actions {
   position: fixed;
   inset-inline-start: 50%;
-  inset-block-end: calc(var(--navigation-pill-bottom) + (var(--navigation-pill-height) - 44px) / 2);
-  height: 44px;
+  inset-block-end: calc(var(--navigation-pill-bottom) + (var(--navigation-pill-height) - var(--feed-action-size)) / 2);
+  height: var(--feed-action-size);
   transform: translateX(-50%);
   z-index: 10;
   pointer-events: none;
@@ -483,11 +485,11 @@
 }
 
 .feed-story-actions .bookmark-button {
-  inset-inline-end: calc(100% + 8px);
+  inset-inline-end: calc(100% + var(--feed-action-gap));
 }
 
 .feed-story-actions .article-share {
-  inset-inline-start: calc(100% + 8px);
+  inset-inline-start: calc(100% + var(--feed-action-gap));
 }
 
 .feed-story-actions .article-share-status {
@@ -499,8 +501,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--feed-action-size);
+  height: var(--feed-action-size);
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
   background: #0b121a;
@@ -550,7 +552,7 @@
 }
 
 .navigation-pill {
-  --navigation-pill-divider-height: 45px;
+  --navigation-pill-divider-height: calc(var(--navigation-pill-height) * 45 / 66);
   --navigation-pill-divider-color: #464646;
   position: fixed;
   inset-inline-start: 50%;
