@@ -201,6 +201,10 @@
 }
 
 @media (max-width: 600px) {
+  .saved-stories {
+    background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
+  }
+
   .saved-stories-content {
     --saved-action-size: 44px;
     --saved-action-inset: 8px;
