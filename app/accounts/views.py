@@ -15,6 +15,11 @@ from .services.bookmark_manager import (
     get_bookmarks,
 )
 
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from .forms import SignUpForm, ProfileForm
+
+
 def signup(request):
     if request.method == "POST":
         form = SignUpForm(request.POST)
@@ -152,3 +157,36 @@ def list_bookmarks(request):
         "count": len(data),
         "bookmarks": data,
     }, status=200)
+
+@login_required
+def account_settings(request):
+    # Use a fresh copy, so a failed form can't change request.user in memory.
+    user = get_user_model().objects.get(pk=request.user.pk)
+
+    if request.method == "POST":
+        form = ProfileForm(request.POST, instance=user)
+
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError as error:
+                constraint_name = getattr(
+                    getattr(error.__cause__, "diag", None),
+                    "constraint_name",
+                    None,
+                )
+                if constraint_name == "auth_user_email_unique_ci":
+                    form.add_error(
+                        "email",
+                        "An account with this email address already exists.",
+                    )
+                else:
+                    raise
+            else:
+                messages.success(request, "Your account was updated.")
+                return redirect("account_settings")
+    else:
+        form = ProfileForm(instance=user)
+
+    return render(request, "registration/account_settings.html", {"form": form})

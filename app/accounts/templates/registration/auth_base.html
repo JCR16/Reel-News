@@ -1,0 +1,19 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Account{% endblock %} | Reel News</title>
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
+    <link rel="stylesheet" href="{% static 'stories/css/auth.css' %}">
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <h1>{% block heading %}{% endblock %}</h1>
+        {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+        {% block content %}{% endblock %}
+        <p class="auth-switch"><a href="{% url 'feed' %}">← Back to feed</a></p>
+    </main>
+</body>
+</html>
