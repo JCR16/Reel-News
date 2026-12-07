@@ -6,8 +6,6 @@ Reel News is a short-form news aggregation platform designed to help readers sta
 
 The project aims to allow readers to explore original source articles, compare perspectives, and bookmark stories for future reference.
 
-Reel News is being developed as a senior capstone project by undergraduate Computer Science students at the University of Nevada, Reno.
-
 ## Features
 
 - AI-generated headlines and summaries

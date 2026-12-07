@@ -198,3 +198,22 @@ RESEND_API_KEY = os.environ["RESEND_API_KEY"]
 
 # Use the Reel News custom test runner for readable test output
 TEST_RUNNER = "config.test_runner.ReelNewsTestRunner"
+
+
+# Output Django server errors to the console for production debugging.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+}
