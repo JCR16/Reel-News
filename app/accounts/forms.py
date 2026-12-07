@@ -113,3 +113,39 @@ class ProfileForm(forms.ModelForm):
                     "Enter your current password to change your email.",
                 )
         return cleaned
+ 
+class UsernameForm(forms.ModelForm):
+    """Change only the username."""
+
+    class Meta:
+        model = get_user_model()
+        fields = ("username",)
+
+class EmailChangeForm(forms.ModelForm):
+    """Change the email after confirming the current password."""
+
+    email = forms.EmailField(label="New email", required=True)
+    current_password = forms.CharField(
+        label="Current password",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    class Meta:
+        model = get_user_model()
+        fields = ("email",)
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        User = get_user_model()
+        if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(
+                "An account with this email address already exists."
+            )
+        return email
+
+    def clean_current_password(self):
+        password = self.cleaned_data["current_password"]
+        if not self.instance.check_password(password):
+            raise forms.ValidationError("Your current password is incorrect.")
+        return password

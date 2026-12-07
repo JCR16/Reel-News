@@ -1,9 +1,10 @@
-from django.contrib.auth import login
-from django.shortcuts import redirect, render
-from django.db import IntegrityError, transaction
-from .forms import SignUpForm
-
+from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.db import IntegrityError, transaction
+from django.shortcuts import redirect, render
+from .forms import SignUpForm, UsernameForm, EmailChangeForm
+
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
@@ -160,33 +161,40 @@ def list_bookmarks(request):
 
 @login_required
 def account_settings(request):
-    # Use a fresh copy, so a failed form can't change request.user in memory.
+    # Fresh copy so a failed form never changes the logged-in user object
     user = get_user_model().objects.get(pk=request.user.pk)
+    username_form = UsernameForm(instance=user)
+    email_form = EmailChangeForm(instance=user)
+    password_form = PasswordChangeForm(user)
 
     if request.method == "POST":
-        form = ProfileForm(request.POST, instance=user)
+        which = request.POST.get("form")
 
-        if form.is_valid():
-            try:
-                with transaction.atomic():
-                    form.save()
-            except IntegrityError as error:
-                constraint_name = getattr(
-                    getattr(error.__cause__, "diag", None),
-                    "constraint_name",
-                    None,
-                )
-                if constraint_name == "auth_user_email_unique_ci":
-                    form.add_error(
-                        "email",
-                        "An account with this email address already exists.",
-                    )
-                else:
-                    raise
-            else:
-                messages.success(request, "Your account was updated.")
+        if which == "username":
+            username_form = UsernameForm(request.POST, instance=user)
+            if username_form.is_valid():
+                username_form.save()
                 return redirect("account_settings")
-    else:
-        form = ProfileForm(instance=user)
 
-    return render(request, "registration/account_settings.html", {"form": form})
+        elif which == "email":
+            email_form = EmailChangeForm(request.POST, instance=user)
+            if email_form.is_valid():
+                try:
+                    with transaction.atomic():
+                        email_form.save()
+                    return redirect("account_settings")
+                except IntegrityError:
+                    email_form.add_error("email", "That email is already in use.")
+
+        elif which == "password":
+            password_form = PasswordChangeForm(user, request.POST)
+            if password_form.is_valid():
+                password_form.save()
+                update_session_auth_hash(request, user)  # stay logged in
+                return redirect("account_settings")
+
+    return render(request, "registration/account_settings.html", {
+        "username_form": username_form,
+        "email_form": email_form,
+        "password_form": password_form,
+    })

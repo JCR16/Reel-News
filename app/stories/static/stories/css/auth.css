@@ -1,10 +1,12 @@
 /* Reel News - Login and Signup */
 
-html.signup-page {
+html.signup-page,
+html.auth-html {
   background: #132f4d;
 }
 
-.signup-page body.auth-page {
+.signup-page body.auth-page,
+.auth-html body.auth-page {
   height: auto;
 }
 
@@ -91,3 +93,58 @@ body.auth-page {
 }
 
 .auth-switch a { color: #4496fb; }
+
+/* Current email line above the buttons */
+.auth-card .auth-current {
+  margin: 16px 0 12px;
+}
+
+/* Expandable sections: Change email / Change password */
+.auth-card .auth-section {
+  margin: 0 0 12px;
+  text-align: left;
+}
+
+.auth-card .auth-section > summary {
+  list-style: none;
+  padding: 11px;
+  border-radius: 6px;
+  background: #0866d9;
+  color: #fff;
+  font-weight: bold;
+  text-align: center;
+  cursor: pointer;
+}
+
+.auth-card .auth-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.auth-card .auth-section > summary:hover {
+  background: #0a58c0;
+}
+
+.auth-card .auth-section[open] > summary {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.auth-card .auth-section > summary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.auth-card .auth-section > form {
+  margin-top: 14px;
+}
+
+/* Make the blue cover the whole page, even when the card is tall */
+html.auth-html {
+  min-height: 100%;
+  background: #132f4d !important;
+}
+
+.auth-html body.auth-page {
+  min-height: 100vh;
+  height: auto !important;
+  background-color: #132f4d;
+}
