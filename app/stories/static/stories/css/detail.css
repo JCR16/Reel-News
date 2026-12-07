@@ -140,6 +140,22 @@ body.detail-page {
   --framing-color: #b91c1c;
 }
 
+/* Non-political article framing colors and needle positions. */
+.source-group[data-rating="negative bias"] {
+  --framing-color: #ef4444;
+  --needle-angle: -72deg;
+}
+
+.source-group[data-rating="neutral"] {
+  --framing-color: #e5e4e2;
+  --needle-angle: 0deg;
+}
+
+.source-group[data-rating="positive bias"] {
+  --framing-color: #00ff7f;
+  --needle-angle: 72deg;
+}
+
 .source-group[data-rating="left"]       { --needle-angle: -72deg; }
 .source-group[data-rating="lean left"]  { --needle-angle: -28deg; }
 .source-group[data-rating="lean right"] { --needle-angle: 28deg; }
