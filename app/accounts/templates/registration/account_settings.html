@@ -1,11 +1,35 @@
 {% extends "registration/auth_base.html" %}
-{% block title %}Account settings{% endblock %}
-{% block heading %}Account settings{% endblock %}
+{% block title %}Edit user{% endblock %}
+{% block heading %}Edit user{% endblock %}
 {% block content %}
+
 <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Save changes</button>
+    <input type="hidden" name="form" value="username">
+    {{ username_form.as_p }}
+    <button type="submit">Save username</button>
 </form>
-<p class="auth-switch"><a href="{% url 'password_change' %}">Change password</a></p>
+
+<p class="auth-current">Email: <strong>{{ user.email }}</strong></p>
+
+<details class="auth-section"{% if email_form.errors %} open{% endif %}>
+    <summary>Change email</summary>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="email">
+        {{ email_form.as_p }}
+        <button type="submit">Save email</button>
+    </form>
+</details>
+
+<details class="auth-section"{% if password_form.errors %} open{% endif %}>
+    <summary>Change password</summary>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form" value="password">
+        {{ password_form.as_p }}
+        <button type="submit">Save password</button>
+    </form>
+</details>
+
 {% endblock %}
