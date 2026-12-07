@@ -12,7 +12,7 @@
                     <path d="M7 3v4m10-4v4M3 10h18m-14 4h2m3 0h2m3 0h1m-11 4h2m3 0h2" />
                 {% endif %}
             </svg>
-            <span>{% if story.is_updated %}Updated {% endif %}<time datetime="{{ story.revision_date|date:'Y-m-d' }}">{{ story.revision_date|date:"M j, Y" }}</time></span>
+            <time datetime="{{ story.revision_date|date:'Y-m-d' }}">{{ story.revision_date|date:"M j, Y" }}</time>
         </span>
         <span aria-hidden="true">·</span>
     {% endif %}

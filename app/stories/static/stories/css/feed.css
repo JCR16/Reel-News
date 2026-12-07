@@ -82,20 +82,20 @@
 }
 
 .saved-stories-card {
+  --saved-story-image-height: 105px;
   position: relative;
   display: grid;
-  grid-template-rows: 105px 1fr;
+  grid-template-rows: var(--saved-story-image-height) 1fr;
   min-height: 256px;
   overflow: hidden;
   border: 1px solid #3b4352;
   border-radius: 12px;
-  background: #191f2e;
 }
 
-.saved-stories-card img {
+.saved-stories-card > img {
   display: block;
   width: 100%;
-  height: 100%;
+  height: var(--saved-story-image-height);
   object-fit: cover;
   background: #263b4e;
 }
@@ -105,20 +105,18 @@
 }
 
 .saved-stories-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template: "headline headline headline" auto
+                 ". . ." minmax(12px, 1fr)
+                 "meta bookmark share" auto / minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 8px;
   padding: 12px;
-}
-
-.saved-stories-card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  background: #191f2e;
 }
 
 .saved-stories-meta {
+  grid-area: meta;
   display: grid;
   gap: 3px;
   color: #a5b4c8;
@@ -131,14 +129,13 @@
   margin-block-start: 0;
 }
 
-.saved-stories-card-actions {
+.saved-stories-content > :is(.bookmark-button, .article-share) {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-shrink: 0;
+  justify-self: end;
 }
 
-.saved-stories-card-actions :is(.bookmark-button, .share-button) {
+.saved-stories-content :is(.bookmark-button, .share-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -149,15 +146,27 @@
   background: transparent;
 }
 
-.saved-stories-card-actions .share-button {
+.saved-stories-content .article-share {
+  grid-area: share;
+}
+
+.saved-stories-content .share-button {
   color: #e7e9ec;
 }
 
-.saved-stories-card-actions .bookmark-button {
+.saved-stories-content .article-share-status {
+  inset-block-end: 100%;
+  inset-inline-end: 0;
+}
+
+.saved-stories-content .bookmark-button {
+  grid-area: bookmark;
   color: #60a5fa;
 }
 
 .saved-stories-card h2 {
+  grid-area: headline;
+  align-self: start;
   margin: 0;
   font-size: 14px;
   line-height: 1.45;
@@ -183,12 +192,62 @@
   grid-column: 1 / -1;
 }
 
-.saved-stories-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-block-start: auto;
+@media (max-width: 600px) {
+  .saved-stories-content {
+    --saved-action-size: 44px;
+    --saved-action-inset: 8px;
+    grid-template: "headline" auto
+                   "." minmax(12px, 1fr)
+                   "meta" auto / minmax(0, 1fr);
+  }
+
+  .saved-stories-content > :is(.bookmark-button, .article-share) {
+    position: absolute;
+    grid-area: auto;
+    inset-block-start: var(--saved-action-inset);
+    inset-inline-end: var(--saved-action-inset);
+  }
+
+  .saved-stories-content > .bookmark-button {
+    inset-inline-end: calc(var(--saved-action-size) + 2 * var(--saved-action-inset));
+  }
+
+  .saved-stories-content :is(.bookmark-button, .share-button) {
+    width: var(--saved-action-size);
+    height: var(--saved-action-size);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 50%;
+    background: #0a1118;
+  }
+
+  .saved-stories-content :is(.bookmark-button, .share-button):hover {
+    background: #1c3146;
+  }
+
+  .saved-stories-content .article-share-status {
+    inset-block-start: calc(100% + 4px);
+    inset-block-end: auto;
+  }
+
+  .saved-stories-meta {
+    container-type: inline-size;
+  }
+
+  .saved-stories-meta .article-meta {
+    flex-wrap: nowrap;
+    gap: 3px;
+    font-size: clamp(9px, 6cqi, 12px);
+    white-space: nowrap;
+  }
+
+  .saved-stories-meta .article-meta-item {
+    gap: 3px;
+  }
+
+  .saved-stories-meta .article-meta svg {
+    width: 12px;
+    height: 12px;
+  }
 }
 
 @media (max-width: 420px) {
@@ -439,7 +498,7 @@
 
 .navigation-pill {
   --navigation-pill-divider-height: 45px;
-  --navigation-pill-divider-color: rgba(211, 216, 222, 0.45);
+  --navigation-pill-divider-color: #464646;
   position: fixed;
   inset-inline-start: 50%;
   inset-block-end: var(--navigation-pill-bottom);
