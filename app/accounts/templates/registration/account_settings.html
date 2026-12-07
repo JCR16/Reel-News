@@ -1,0 +1,11 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Account settings{% endblock %}
+{% block heading %}Account settings{% endblock %}
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Save changes</button>
+</form>
+<p class="auth-switch"><a href="{% url 'password_change' %}">Change password</a></p>
+{% endblock %}
