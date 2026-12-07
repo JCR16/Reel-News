@@ -105,21 +105,18 @@
 }
 
 .saved-stories-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template: "headline bookmark" auto
+                 ". ." minmax(12px, 1fr)
+                 "meta share" auto / minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
   padding: 12px;
   background: #191f2e;
 }
 
-.saved-stories-card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .saved-stories-meta {
+  grid-area: meta;
   display: grid;
   gap: 3px;
   color: #a5b4c8;
@@ -132,14 +129,13 @@
   margin-block-start: 0;
 }
 
-.saved-stories-card-actions {
+.saved-stories-content > :is(.bookmark-button, .article-share) {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-shrink: 0;
+  justify-self: end;
 }
 
-.saved-stories-card-actions :is(.bookmark-button, .share-button) {
+.saved-stories-content :is(.bookmark-button, .share-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -150,15 +146,23 @@
   background: transparent;
 }
 
-.saved-stories-card-actions .share-button {
+.saved-stories-content .article-share {
+  grid-area: share;
+}
+
+.saved-stories-content .share-button {
   color: #e7e9ec;
 }
 
-.saved-stories-card-actions .bookmark-button {
+.saved-stories-content .bookmark-button {
+  grid-area: bookmark;
+  align-self: start;
   color: #60a5fa;
 }
 
 .saved-stories-card h2 {
+  grid-area: headline;
+  align-self: start;
   margin: 0;
   font-size: 14px;
   line-height: 1.45;
@@ -184,12 +188,19 @@
   grid-column: 1 / -1;
 }
 
-.saved-stories-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-block-start: auto;
+@media (max-width: 600px) {
+  .saved-stories-content {
+    grid-template: "headline headline headline" auto
+                   ". . ." minmax(12px, 1fr)
+                   "meta meta meta" auto
+                   ". bookmark share" auto / minmax(0, 1fr) auto auto;
+    column-gap: 0;
+  }
+
+  .saved-stories-content .article-share-status {
+    inset-block-end: 100%;
+    inset-inline-end: 0;
+  }
 }
 
 @media (max-width: 420px) {
