@@ -37,6 +37,10 @@
   height: 100%;
 }
 
+html.saved-stories-document {
+  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
+}
+
 .saved-stories-page {
   --saved-scroll-track: #0f1528;
   background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);

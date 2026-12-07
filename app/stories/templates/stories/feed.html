@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if saved_only %} class="saved-stories-document"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -14,7 +14,7 @@
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-stories-mobile-gradient">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-stories-root-background">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
