@@ -9,7 +9,7 @@
 
 document.addEventListener("DOMContentLoaded", () => {
     // Retrieve all bookmark buttons on the page.
-    const buttons = document.querySelectorAll(".bookmark-button");
+    const buttons = document.querySelectorAll(".bookmark-button[data-add-url]");
     const isSavedPage = document.querySelector(".saved-stories") !== null;
 
     // No bookmark functionality is needed if no buttons exist.
