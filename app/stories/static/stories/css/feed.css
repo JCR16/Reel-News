@@ -106,9 +106,9 @@
 
 .saved-stories-content {
   display: grid;
-  grid-template: "headline bookmark" auto
-                 ". ." minmax(12px, 1fr)
-                 "meta share" auto / minmax(0, 1fr) auto;
+  grid-template: "headline headline headline" auto
+                 ". . ." minmax(12px, 1fr)
+                 "meta bookmark share" auto / minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 8px;
   padding: 12px;
@@ -154,9 +154,13 @@
   color: #e7e9ec;
 }
 
+.saved-stories-content .article-share-status {
+  inset-block-end: 100%;
+  inset-inline-end: 0;
+}
+
 .saved-stories-content .bookmark-button {
   grid-area: bookmark;
-  align-self: start;
   color: #60a5fa;
 }
 
@@ -190,16 +194,59 @@
 
 @media (max-width: 600px) {
   .saved-stories-content {
-    grid-template: "headline headline headline" auto
-                   ". . ." minmax(12px, 1fr)
-                   "meta meta meta" auto
-                   ". bookmark share" auto / minmax(0, 1fr) auto auto;
-    column-gap: 0;
+    --saved-action-size: 44px;
+    --saved-action-inset: 8px;
+    grid-template: "headline" auto
+                   "." minmax(12px, 1fr)
+                   "meta" auto / minmax(0, 1fr);
+  }
+
+  .saved-stories-content > :is(.bookmark-button, .article-share) {
+    position: absolute;
+    grid-area: auto;
+    inset-block-start: var(--saved-action-inset);
+    inset-inline-end: var(--saved-action-inset);
+  }
+
+  .saved-stories-content > .bookmark-button {
+    inset-inline-end: calc(var(--saved-action-size) + 2 * var(--saved-action-inset));
+  }
+
+  .saved-stories-content :is(.bookmark-button, .share-button) {
+    width: var(--saved-action-size);
+    height: var(--saved-action-size);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 50%;
+    background: #0a1118;
+  }
+
+  .saved-stories-content :is(.bookmark-button, .share-button):hover {
+    background: #1c3146;
   }
 
   .saved-stories-content .article-share-status {
-    inset-block-end: 100%;
-    inset-inline-end: 0;
+    inset-block-start: calc(100% + 4px);
+    inset-block-end: auto;
+  }
+
+  .saved-stories-meta {
+    container-type: inline-size;
+  }
+
+  .saved-stories-meta .article-meta {
+    flex-wrap: nowrap;
+    gap: 3px;
+    font-size: clamp(9px, 6cqi, 12px);
+    white-space: nowrap;
+  }
+
+  .saved-stories-meta .article-meta-item {
+    gap: 3px;
+  }
+
+  .saved-stories-meta .article-meta svg {
+    width: 12px;
+    height: 12px;
   }
 }
 
