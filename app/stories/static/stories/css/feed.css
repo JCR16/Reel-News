@@ -537,11 +537,14 @@
   color: #fff;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 600px) {
   .article-card {
     width: 100%;
+    border-inline: 0;
   }
+}
 
+@media (max-width: 360px) {
   .article-text {
     padding: clamp(28px, 6vh, 48px) 16px 0;
   }
