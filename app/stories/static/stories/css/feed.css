@@ -82,20 +82,20 @@
 }
 
 .saved-stories-card {
+  --saved-story-image-height: 105px;
   position: relative;
   display: grid;
-  grid-template-rows: 105px 1fr;
+  grid-template-rows: var(--saved-story-image-height) 1fr;
   min-height: 256px;
   overflow: hidden;
   border: 1px solid #3b4352;
   border-radius: 12px;
-  background: #191f2e;
 }
 
-.saved-stories-card img {
+.saved-stories-card > img {
   display: block;
   width: 100%;
-  height: 100%;
+  height: var(--saved-story-image-height);
   object-fit: cover;
   background: #263b4e;
 }
@@ -109,6 +109,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 12px;
+  background: #191f2e;
 }
 
 .saved-stories-card-heading {
@@ -439,7 +440,7 @@
 
 .navigation-pill {
   --navigation-pill-divider-height: 45px;
-  --navigation-pill-divider-color: rgba(211, 216, 222, 0.45);
+  --navigation-pill-divider-color: #464646;
   position: fixed;
   inset-inline-start: 50%;
   inset-block-end: var(--navigation-pill-bottom);
