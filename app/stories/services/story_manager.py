@@ -18,9 +18,8 @@ from stories.services.article_manager import get_or_create_article
 # For bias classfication funcionality
 import logging
 
-from google.genai.errors import APIError
 from stories.services.article_manager import find_existing_article
-from stories.services.bias_classifier import classify_article
+from stories.services.bias_classifier import ArticleBias, classify_article
 
 logger = logging.getLogger(__name__)
 
@@ -122,12 +121,26 @@ def link_revision_article(
         pk=article.pk
     )
 
-    # Reuse saved labels and classify unrated sources before the transaction.
-    bias_label = article_data.get("bias_label")
-    if bias_label and not article.biascategory:
-        article.biascategory = bias_label
+    # Retrieve classification results generated before the transaction
+    bias_result = article_data.get("bias_result")
+    reclassify = article_data.get("reclassify", False)
+
+    # Save new classifications or explicitly requested reclassifications
+    if bias_result is not None and (not article.biascategory or reclassify):
+        article.biascategory = bias_result.label
+        article.biasconfidence = bias_result.confidence
+        article.ispolitical = bias_result.is_political
         article.biassource = "Reel News (Gemini)"
-        article.save(update_fields=["biascategory", "biassource"])
+        article.biasjustification = None
+
+        # Update only the classification-related database fields
+        article.save(update_fields=[
+            "biascategory",
+            "biasconfidence",
+            "ispolitical",
+            "biassource",
+            "biasjustification",
+        ])
 
 
     #Temporarily retain the source text for editorial review.
@@ -149,24 +162,32 @@ def link_revision_article(
     return link
 
 # +++++++++++++++++++++ BIAS CLASSIFICATION HELPER +++++++++++++++++++++
-def get_or_classify_article_bias(article_data: dict) -> str | None:
-    """Return the saved article label, or call Gemini if none exists.
+def get_or_classify_article_bias(
+    article_data: dict,
+    reclassify: bool = False,
+    feedback: str | None = None
+) -> ArticleBias | None:
+    """Classify new articles or reclassify existing articles when requested."""
 
-    Allows for reuse of the article label across story revisions
-    """
     existing_article = find_existing_article(article_data["text"])
 
-    if existing_article is not None and existing_article.biascategory:
-        return existing_article.biascategory
+    # Preserve existing classifications unless reclassification is requested
+    if (
+        existing_article is not None
+        and existing_article.biascategory
+        and not reclassify
+    ):
+        return None
 
     try:
         return classify_article(
             title=article_data["title"],
             text=article_data["text"],
+            feedback=feedback if reclassify else None,
         )
-    except (APIError, ValueError) as error:
-        # Leave the classification blank so a later submission can retry.
-        # A blank classifciation label doesn't mean the story itself is invalid, it can still be published.
+
+    except Exception as error:
+        # Allow story generation to continue if classification fails
         logger.warning(
             "Article bias classification failed (%s).",
             type(error).__name__,
@@ -184,9 +205,17 @@ def generate_and_save_story(articles: list[dict]) -> Story:
     # Generate the headline and summary before opening a transaction.
     generated = generate_story(article_texts)
 
-    # Get the labels before opening the database transaction.
+    # Classify articles before opening the database transaction
+    # Now allowing reclassification
     articles = [
-        {**article, "bias_label": get_or_classify_article_bias(article)}
+        {
+            **article,
+            "bias_result": get_or_classify_article_bias(
+                article,
+                reclassify=article.get("reclassify", False),
+                feedback=article.get("feedback"),
+            )
+        }
         for article in articles
     ]
 
@@ -247,10 +276,17 @@ def generate_and_save_revision(
         previous_summary=previous_revision.summary,
     )
 
-    # Get the labels before opening the database transaction.
-    # If a story revision adds a new source, we should only get one Gemini call, so we must gather labels on current revision.
+    # Classify articles before opening the database transaction
+    # Now allowing for reclassification
     articles = [
-        {**article, "bias_label": get_or_classify_article_bias(article)}
+        {
+            **article,
+            "bias_result": get_or_classify_article_bias(
+                article,
+                reclassify=article.get("reclassify", False),
+                feedback=article.get("feedback"),
+            )
+        }
         for article in articles
     ]
 
@@ -368,6 +404,15 @@ def regenerate_rejected_revision( story_id: int, expected_revision_num: int ) ->
 
     if not articles:
         raise ValueError("No source articles found for regeneration.")
+
+    # Classify unrated articles before opening the database transaction
+    articles = [
+        {
+            **article,
+            "bias_result": get_or_classify_article_bias(article)
+        }
+        for article in articles
+    ]
 
     # Generate improved content before starting the database transaction.
     generated = generate_story(

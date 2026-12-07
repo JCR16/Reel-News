@@ -20,13 +20,30 @@
     {{ formset.management_form }}
 
     <!-- Container for all article input forms. -->
-    <div id="article-forms">
+    <div id="article-forms"
+        data-check-url="{% url 'admin:stories_story_check_article' %}">
         {% for form in formset %}
             <fieldset class="module aligned">
                 <h2>Article {{ forloop.counter }}</h2>
 
                 {{ form.non_field_errors }}
                 {{ form.as_p }}
+                <!-- Display the article's existing classification status. -->
+                <div class="article-classification" hidden>
+                    <p class="classification-status"></p>
+
+                    <div class="classification-details" hidden>
+                        <p>
+                            Current classification:
+                            <strong class="classification-label"></strong>
+                        </p>
+
+                        <p>
+                            Confidence:
+                            <strong class="classification-confidence"></strong>
+                        </p>
+                    </div>
+                </div>
             </fieldset>
         {% endfor %}
     </div>
@@ -37,6 +54,22 @@
             <h2>Article __number__</h2>
 
             {{ formset.empty_form.as_p }}
+            <!-- Display the article's existing classification status. -->
+            <div class="article-classification" hidden>
+                <p class="classification-status"></p>
+
+                <div class="classification-details" hidden>
+                    <p>
+                        Current classification:
+                        <strong class="classification-label"></strong>
+                    </p>
+
+                    <p>
+                        Confidence:
+                        <strong class="classification-confidence"></strong>
+                    </p>
+                </div>
+            </div>
         </fieldset>
     </template>
 
@@ -55,31 +88,231 @@
 </form>
 
 <script>
-    // Find the article form controls.
+    // Find the elements used to manage article forms.
     const addArticleButton = document.getElementById("add-article");
     const articleContainer = document.getElementById("article-forms");
     const emptyFormTemplate = document.getElementById("empty-article-form");
 
-    // Django tracks the total number of forms with this field.
+    // Retrieve the URL used to check existing articles.
+    const checkArticleURL = articleContainer.dataset.checkUrl;
+
+    // Retrieve Django's CSRF token for secure POST requests.
+    const csrfToken = document.querySelector(
+        'input[name="csrfmiddlewaretoken"]'
+    ).value;
+
+    // Django uses TOTAL_FORMS to track how many forms were submitted.
     const totalFormsInput = document.querySelector(
         'input[name="form-TOTAL_FORMS"]'
     );
 
-    // Create a new article form when the button is clicked.
+    // Check whether an article already exists in the database.
+    async function checkArticle(text) {
+
+        // Avoid unnecessary requests for empty article content.
+        if (!text.trim()) {
+            return { status: "empty" };
+        }
+
+        try {
+            // Send the article text to our Django lookup endpoint.
+            const response = await fetch(checkArticleURL, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": csrfToken,
+                },
+                body: new URLSearchParams({ text: text }),
+            });
+
+            // Check whether the request was successful.
+            if (!response.ok) {
+                throw new Error("Article lookup failed.");
+            }
+
+            // Return the article status, classification, and confidence.
+            return await response.json();
+
+        } catch (error) {
+            console.error("Article lookup failed:", error);
+            return { status: "error" };
+        }
+    }
+
+    // Update the classification display for an individual article.
+    function updateClassificationDisplay(articleForm, result) {
+
+        // Retrieve the classification display elements.
+        const section = articleForm.querySelector(".article-classification");
+        const status = articleForm.querySelector(".classification-status");
+        const details = articleForm.querySelector(".classification-details");
+        const label = articleForm.querySelector(".classification-label");
+        const confidence = articleForm.querySelector(".classification-confidence");
+
+        // Retrieve the reclassification and feedback fields.
+        const reclassify = articleForm.querySelector('input[name$="-reclassify"]');
+        const feedback = articleForm.querySelector('textarea[name$="-bias_feedback"]');
+
+        // Only allow reclassification for previously classified articles.
+        reclassify.closest("p").hidden = result.status !== "existing";
+
+        // Reset reclassification options when no existing rating is found.
+        if (result.status !== "existing") {
+            reclassify.checked = false;
+            feedback.value = "";
+        }
+
+        // Only display feedback when reclassification is selected.
+        feedback.closest("p").hidden =
+            result.status !== "existing" || !reclassify.checked;
+
+        // Hide classification details unless an existing rating is found.
+        section.hidden = result.status === "empty";
+        details.hidden = result.status !== "existing";
+
+        // Display the appropriate article status.
+        switch (result.status) {
+            case "new":
+                status.textContent =
+                    "New article ~ will be classified automatically.";
+                break;
+
+            case "unrated":
+                status.textContent =
+                    "Existing unrated article ~ will be classified automatically.";
+                break;
+
+            case "existing":
+                status.textContent = "Existing article found";
+                label.textContent = result.label;
+
+                // Convert confidence from a decimal to a percentage.
+                confidence.textContent = result.confidence == null
+                    ? "Not available"
+                    : Math.round(Number(result.confidence) * 100) + "%";
+                break;
+
+            case "error":
+                status.textContent = "Unable to check article classification.";
+                break;
+
+            default:
+                status.textContent = "";
+        }
+    }
+
+    // Track pending lookup timers for each article form.
+    const lookupTimers = new WeakMap();
+
+    // Automatically check an article when its content changes.
+    articleContainer.addEventListener("input", function (event) {
+
+        // Only respond to changes in the article text field.
+        if (!event.target.matches('textarea[name$="-text"]')) {
+            return;
+        }
+
+        // Retrieve the individual article form and its content.
+        const textField = event.target;
+        const articleForm = textField.closest("fieldset");
+        const text = textField.value;
+
+        // Cancel any pending lookup for this article.
+        clearTimeout(lookupTimers.get(articleForm));
+
+        // Hide outdated classification information.
+        updateClassificationDisplay(articleForm, { status: "empty" });
+
+        // Wait until the administrator stops entering text.
+        const timer = setTimeout(async function () {
+
+            const result = await checkArticle(text);
+
+            // Ignore outdated results if the article text has changed.
+            if (textField.value === text &&
+                lookupTimers.get(articleForm) === timer) {
+                updateClassificationDisplay(articleForm, result);
+            }
+
+        }, 600);
+
+        lookupTimers.set(articleForm, timer);
+    });
+
+    // Display the feedback field when reclassification is selected.
+    articleContainer.addEventListener("change", function (event) {
+
+        // Only respond to changes in the reclassification checkbox.
+        if (!event.target.matches('input[name$="-reclassify"]')) {
+            return;
+        }
+
+        // Retrieve the corresponding article form and feedback field.
+        const reclassify = event.target;
+        const articleForm = reclassify.closest("fieldset");
+        const feedback = articleForm.querySelector(
+            'textarea[name$="-bias_feedback"]'
+        );
+
+        // Show feedback only when reclassification is selected.
+        feedback.closest("p").hidden = !reclassify.checked;
+
+        // Clear feedback if reclassification is deselected.
+        if (!reclassify.checked) {
+            feedback.value = "";
+        }
+    });
+
+    // Initialize classification visibility for each article form.
+    function initializeArticleForm(articleForm) {
+        const textField = articleForm.querySelector(
+            'textarea[name$="-text"]'
+        );
+
+        updateClassificationDisplay(articleForm, { status: "empty" });
+
+        // Check any article text already present in the form.
+        if (textField.value.trim()) {
+            textField.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+    }
+
+    // Initialize all article forms when the page loads.
+    articleContainer.querySelectorAll("fieldset").forEach(
+        initializeArticleForm
+    );
+
+    // Add another article form when the button is clicked.
     addArticleButton.addEventListener("click", function () {
+
+        // Get the index for the next article.
         const formIndex = Number(totalFormsInput.value);
 
-        // Copy the empty form and assign its unique field indexes.
+        // Copy Django's empty form template.
         let newFormHTML = emptyFormTemplate.innerHTML;
 
-        newFormHTML = newFormHTML.replaceAll("__prefix__", formIndex);
-        newFormHTML = newFormHTML.replaceAll("__number__", formIndex + 1);
+        // Replace Django's field placeholders with the new index.
+        newFormHTML = newFormHTML.replaceAll(
+            "__prefix__",
+            formIndex
+        );
 
-        // Display the new article inputs.
-        articleContainer.insertAdjacentHTML("beforeend", newFormHTML);
+        // Replace our heading placeholder with the article number.
+        newFormHTML = newFormHTML.replaceAll(
+            "__number__",
+            formIndex + 1
+        );
 
-        // Update the form count so Django validates the new article.
+        // Insert the new article form into the page.
+        articleContainer.insertAdjacentHTML(
+            "beforeend",
+            newFormHTML
+        );
+
+        // Tell Django that another form now exists.
         totalFormsInput.value = formIndex + 1;
+
+        // Initialize the newly added article form.
+        initializeArticleForm(articleContainer.lastElementChild);
     });
 </script>
 

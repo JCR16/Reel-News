@@ -1,3 +1,4 @@
+import json
 
 from copy import deepcopy
 from unittest.mock import MagicMock, patch
@@ -364,3 +365,205 @@ class StoryAdminFieldsetTests(SimpleTestCase):
         self.assertIn("editing_revision", rejected_fields)
         self.assertIn("editing_revision_status", rejected_fields)
         self.assertNotIn("current_review_feedback", rejected_fields)
+
+class StoryAdminArticleLookupTests(SimpleTestCase):
+    """Admin Article Lookup and Classification Detection"""
+
+    def setUp(self):
+        # Initialize the StoryAdmin and request factory.
+        self.admin = StoryAdmin(Story, AdminSite())
+        self.factory = RequestFactory()
+        self.url = "/admin/stories/story/check-article/"
+
+        # Define sample article content and an existing article.
+        self.text = "The council approved the proposal."
+        self.article = MagicMock()
+
+        # Mock administrator permissions.
+        permission_patch = patch.object(
+            self.admin,
+            "has_change_permission",
+            return_value=True,
+        )
+        self.mock_permission = permission_patch.start()
+        self.addCleanup(permission_patch.stop)
+
+        # Mock article lookup to prevent database queries.
+        lookup_patch = patch(
+            "stories.admin.find_existing_article"
+        )
+        self.mock_lookup = lookup_patch.start()
+        self.addCleanup(lookup_patch.stop)
+
+    # ---------------------------------------------------------
+    # Request and Permission Tests
+    # ---------------------------------------------------------
+
+    def test_reject_get_request(self):
+        """Reject unsupported GET requests"""
+
+        request = self.factory.get(self.url)
+
+        response = self.admin.check_article_view(request)
+
+        # Verify that only POST requests are accepted.
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response["Allow"], "POST")
+
+        # Verify that no article lookup occurs.
+        self.mock_lookup.assert_not_called()
+
+    def test_permission_denied(self):
+        """Reject requests without administrator change permission"""
+
+        # Simulate an administrator without change permission.
+        self.mock_permission.return_value = False
+
+        request = self.factory.post(
+            self.url,
+            {"text": self.text},
+        )
+
+        response = self.admin.check_article_view(request)
+
+        # Verify that unauthorized requests return a 403 response.
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            json.loads(response.content),
+            {"error": "Permission denied."},
+        )
+
+        # Prevent unauthorized access to article classifications.
+        self.mock_lookup.assert_not_called()
+
+    # ---------------------------------------------------------
+    # Article Detection Tests
+    # ---------------------------------------------------------
+
+    def test_empty_article_text(self):
+        """Return empty status when article text is not provided"""
+
+        # Test missing, empty, and whitespace-only article text.
+        for data in [{}, {"text": ""}, {"text": "   \n\t"}]:
+            with self.subTest(data=data):
+                request = self.factory.post(self.url, data)
+
+                response = self.admin.check_article_view(request)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    json.loads(response.content),
+                    {"status": "empty"},
+                )
+
+        # Verify that empty inputs do not trigger database lookups.
+        self.mock_lookup.assert_not_called()
+
+    def test_new_article(self):
+        """Identify an article that does not already exist"""
+
+        # Simulate an unsuccessful article lookup.
+        self.mock_lookup.return_value = None
+
+        request = self.factory.post(
+            self.url,
+            {"text": self.text},
+        )
+
+        response = self.admin.check_article_view(request)
+
+        # Verify that the article is identified as new.
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            json.loads(response.content),
+            {"status": "new"},
+        )
+
+        self.mock_lookup.assert_called_once_with(self.text)
+
+    def test_existing_unrated_article(self):
+        """Identify an existing article without a classification"""
+
+        self.mock_lookup.return_value = self.article
+
+        # Test both missing and empty classification labels.
+        for label in [None, ""]:
+            with self.subTest(label=label):
+                self.article.biascategory = label
+
+                request = self.factory.post(
+                    self.url,
+                    {"text": self.text},
+                )
+
+                response = self.admin.check_article_view(request)
+
+                # Verify that existing unrated articles are
+                # distinguished from completely new articles.
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    json.loads(response.content),
+                    {"status": "unrated"},
+                )
+
+    # ---------------------------------------------------------
+    # Existing Classification Tests
+    # ---------------------------------------------------------
+
+    def test_existing_classified_article(self):
+        """Return the existing classification label and confidence"""
+
+        self.mock_lookup.return_value = self.article
+
+        # Test political, nonpolitical, and unclear classifications.
+        for label in ["Lean left", "Neutral", "Unclear"]:
+            with self.subTest(label=label):
+                self.article.biascategory = label
+                self.article.biasconfidence = 0.85
+
+                request = self.factory.post(
+                    self.url,
+                    {"text": self.text},
+                )
+
+                response = self.admin.check_article_view(request)
+
+                # Verify that stored classification metadata
+                # is returned to the administrator.
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    json.loads(response.content),
+                    {
+                        "status": "existing",
+                        "label": label,
+                        "confidence": 0.85,
+                    },
+                )
+
+    def test_existing_article_without_confidence(self):
+        """Return existing classifications without confidence scores"""
+
+        # Simulate a legacy or manually classified article
+        # that does not have a stored confidence score.
+        self.article.biascategory = "Center"
+        self.article.biasconfidence = None
+        self.mock_lookup.return_value = self.article
+
+        request = self.factory.post(
+            self.url,
+            {"text": self.text},
+        )
+
+        response = self.admin.check_article_view(request)
+
+        # Verify that missing confidence does not prevent
+        # retrieval of the existing classification.
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            json.loads(response.content),
+            {
+                "status": "existing",
+                "label": "Center",
+                "confidence": None,
+            },
+        )
