@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests bookmark persistence, lookup, and removal.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from unittest.mock import MagicMock, patch, call
 
 from django.test import SimpleTestCase

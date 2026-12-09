@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests public story visibility, history, source display, and bookmark state.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from datetime import datetime
 
 from django.conf import settings

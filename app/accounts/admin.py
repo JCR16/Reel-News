@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Adds bookmark counts and saved-story details to user administration.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.contrib import admin
 from django.contrib.auth.models import User
 from django.contrib.auth.admin import UserAdmin

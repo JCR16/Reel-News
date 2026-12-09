@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Maps story detail, public history, and specific revision routes.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.urls import path
 from . import views
 

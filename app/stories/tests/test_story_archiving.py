@@ -1,15 +1,6 @@
-# Reel News - Story Archiving Unit Tests
-#
-# Developed by: Reel News team
-# Description: Tests story archiving and restoration using
-# mocked database operations without connecting to PostgreSQL.
-#
-# External libraries:
-# - Django SimpleTestCase: Unit testing framework.
-# - Python unittest.mock: Mock database queries and model objects.
-#
-# External code:
-# - No third-party source code copied or adapted.
+# Source Attribution
+# Reel News team: Tests archive and restore rules and transitions.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
 from django.test import SimpleTestCase
 from django.utils import timezone

@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests article normalization, hashing, and deduplication.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import hashlib
 from unittest.mock import MagicMock, patch, call
 from django.test import SimpleTestCase

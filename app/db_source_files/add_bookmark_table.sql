@@ -1,3 +1,6 @@
+-- Source Attribution
+-- Reel News team: Adds the user-to-story bookmark relationship to the schema.
+
 -- Creates the relationship between authenticated users
 -- and their bookmarked stories.
 --

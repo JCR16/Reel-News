@@ -1,3 +1,8 @@
+# Source Attribution
+# Reel News team: Formats password reset messages and sends them through Resend.
+# Integrations: Resend Python SDK (MIT), https://github.com/resend/resend-python
+# Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import resend
 from django.conf import settings
 from django.utils.html import format_html

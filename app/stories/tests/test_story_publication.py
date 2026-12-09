@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests approval, rejection, and review feedback.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from unittest.mock import MagicMock, patch
 
 from django.test import SimpleTestCase

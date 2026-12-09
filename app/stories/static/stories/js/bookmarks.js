@@ -1,10 +1,6 @@
 /*
- * Reel News - Bookmark Interaction
- *
- * Developed by: Reel News team
- * Description: Handles bookmark toggling through Django
- * endpoints without requiring a page refresh. Synchronizes
- * bookmark states when returning to cached pages.
+ * Source Attribution
+ * Reel News team: Manages bookmark state, requests, and guest prompts.
  */
 
 document.addEventListener("DOMContentLoaded", () => {

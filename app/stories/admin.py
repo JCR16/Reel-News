@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Implements editorial admin screens and actions for story creation, revision, review, archiving, and deletion.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
 from django.contrib.admin import helpers

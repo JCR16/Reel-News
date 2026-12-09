@@ -1,3 +1,8 @@
+/*
+ * Source Attribution
+ * Reel News team: Controls the story preview and expanded summary.
+ */
+
 function getFirstSentence(text) {
     const boundaryPattern = /[.!?](?:["')\]]*)?(?=\s|$)/g;
     let boundary;

@@ -1,3 +1,6 @@
+-- Source Attribution
+-- Reel News team: Defines the project's PostgreSQL tables, keys, and relationships.
+
 
 -- ==========================================
 -- REEL NEWS DATABASE SCHEMA

@@ -1,3 +1,8 @@
+/*
+ * Source Attribution
+ * Reel News team: Expands or collapses lists of story sources.
+ */
+
 document.querySelectorAll(".source-group").forEach((group) => {
     const row = group.querySelector(".source-list");
     const toggle = group.querySelector(".source-view-all");

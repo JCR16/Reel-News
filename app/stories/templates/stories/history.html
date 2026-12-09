@@ -1,4 +1,9 @@
-﻿{% load static %}
+{% comment %}
+Source Attribution
+Reel News team: Renders public revision history and associated metadata.
+Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+Unverified provenance: inline SVG artwork. See the comments at the icons.
+{% endcomment %}﻿{% load static %}
 <!DOCTYPE html>
 <html lang="en" class="history-page">
 <head>
@@ -27,7 +32,7 @@
                 {% for revision in revisions %}
                     <article class="revision-card{% if revision.revisionnum == story.publishedrevisionnum %} revision-card-current{% endif %}">
                         <span class="revision-marker" aria-hidden="true">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                            {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                                  stroke-linejoin="round">
                                 {% if revision.version_num == 1 %}
@@ -56,7 +61,7 @@
                         </div>
                         {% if revision.datecreated %}
                             <p class="revision-meta">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -67,7 +72,7 @@
                         {% endif %}
                         <p class="revision-headline">{{ revision.headline }}</p>
                         <p class="revision-meta">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                            {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                                  stroke-linejoin="round" aria-hidden="true">
                                 <rect x="7" y="2" width="14" height="17" rx="2" />
