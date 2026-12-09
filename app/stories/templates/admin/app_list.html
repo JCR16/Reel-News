@@ -1,6 +1,12 @@
-{% load i18n %}
+{% comment %}
+Source Attribution
+Reel News team: Adds a Generate action for Story to the application list and simplifies model rows.
+External code: Application-list structure adapted from Django admin (BSD-3-Clause).
+https://github.com/django/django/blob/main/django/contrib/admin/templates/admin/app_list.html
+License: https://github.com/django/django/blob/main/LICENSE
+{% endcomment %}{% load i18n %}
 
-{% for app in app_list %}
+{% comment %}Django admin application and model list structure, adapted for Reel News.{% endcomment %}{% for app in app_list %}
     <div class="app-{{ app.app_label }} module">
         <table>
             <caption>
@@ -18,7 +24,7 @@
                     </th>
 
                     <td>
-                        {% if model.object_name == "Story" %}
+                        {% comment %}Reel News adds the Story generation link here.{% endcomment %}{% if model.object_name == "Story" %}
                             <a
                                 href="{% url 'admin:stories_story_generate' %}"
                                 class="addlink"

@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Validates and applies editorial approval and rejection transitions.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.db import transaction
 
 from stories.models import Story, RevisionArticle

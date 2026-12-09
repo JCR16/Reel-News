@@ -1,4 +1,9 @@
 #!/usr/bin/env python
+# Source Attribution
+# Project role: Django management command entry point.
+# External code: Django startproject scaffold (BSD-3-Clause), https://github.com/django/django/tree/main/django/conf/project_template
+# License: https://github.com/django/django/blob/main/LICENSE
+
 """Django's command-line utility for administrative tasks."""
 
 # Reel News - Django Management Utility

@@ -1,3 +1,8 @@
+/*
+ * Source Attribution
+ * Reel News team: Preserves feed position and handles feed navigation controls.
+ */
+
 // Retrieve the scrollable feed container.
 const feed = document.querySelector(".feed");
 

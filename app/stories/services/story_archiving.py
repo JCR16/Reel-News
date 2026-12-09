@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Applies story archive and restore transitions.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.db import transaction
 from django.utils import timezone
 

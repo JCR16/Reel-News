@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests framing classification and response validation with mocked SDK calls.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.test import SimpleTestCase
 from pydantic import ValidationError
 from unittest.mock import MagicMock, patch, call

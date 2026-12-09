@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests source linking, story creation, revision generation, and regeneration.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from unittest.mock import MagicMock, patch, call
 from datetime import datetime, timezone
 

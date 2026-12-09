@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Implements signup and profile validation and routes reset email through the project's mail service.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import logging
 
 from django.conf import settings

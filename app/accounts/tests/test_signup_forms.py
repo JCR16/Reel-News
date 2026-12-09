@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests email requirements and duplicate detection during signup.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model

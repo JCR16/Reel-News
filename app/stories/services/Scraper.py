@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Extracts and normalizes article text, title, and metadata from fetched pages.
+# Integration: Scrapling StealthyFetcher (BSD-3-Clause), https://github.com/D4Vinci/Scrapling
+
 """
 Reel News - Article Scraper
 

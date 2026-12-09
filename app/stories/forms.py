@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Defines editorial forms for source articles, story generation, revisions, and tags.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django import forms
 from stories.models import Publisher, Story, Tag
 

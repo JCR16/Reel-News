@@ -1,8 +1,6 @@
-
-# Reel News - Health Check
-#
-# Description: Provides a simple endpoint to verify
-# that the Django application is running.
+# Source Attribution
+# Reel News team: Provides the application's health check response.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
 from django.http import JsonResponse
 

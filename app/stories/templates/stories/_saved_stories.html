@@ -1,4 +1,8 @@
-<main class="saved-stories" aria-labelledby="saved-stories-title">
+{% comment %}
+Source Attribution
+Reel News team: Renders saved-story cards and their empty state.
+Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+{% endcomment %}<main class="saved-stories" aria-labelledby="saved-stories-title">
     <h1 id="saved-stories-title">Saved Stories</h1>
     <div class="saved-stories-grid">
         {% for story in stories %}

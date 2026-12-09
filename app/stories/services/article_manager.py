@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Normalizes article text and handles article hashing, lookup, and creation.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import hashlib
 import unicodedata
 import html

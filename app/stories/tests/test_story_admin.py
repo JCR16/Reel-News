@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests editorial admin fields, revision displays, and action restrictions.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import json
 
 from copy import deepcopy

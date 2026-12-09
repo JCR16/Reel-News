@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests bookmark endpoints, access controls, and routing.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 import json
 
 from datetime import datetime, timezone

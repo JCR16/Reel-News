@@ -1,3 +1,8 @@
+# Source Attribution
+# Reel News team: Builds summarization requests and validates story responses. Prompt attribution is below.
+# Integrations: Google Gen AI SDK (Apache-2.0), https://github.com/googleapis/python-genai
+# Pydantic (MIT), https://github.com/pydantic/pydantic
+# python-dotenv (BSD-3-Clause), https://github.com/theskumar/python-dotenv
 
 import os
 from pathlib import Path
@@ -10,6 +15,8 @@ from pydantic import BaseModel
 load_dotenv()
 
 # Locate our reusable summarization prompt
+# Reel News team prompt in app/prompts/summarize.md defines neutral story summaries.
+# Attribution is recorded here because the prompt is consumed as runtime data.
 PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "summarize.md"
 
 

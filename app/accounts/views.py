@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Handles registration, account updates, and bookmark requests and responses.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm

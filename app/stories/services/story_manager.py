@@ -1,3 +1,6 @@
+# Source Attribution
+# Reel News team: Coordinates story and revision generation, source linking, and unused-text cleanup.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
 from django.utils import timezone
 from django.db import models, transaction

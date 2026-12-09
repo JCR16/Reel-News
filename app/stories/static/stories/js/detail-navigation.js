@@ -1,3 +1,8 @@
+/*
+ * Source Attribution
+ * Reel News team: Restores the feed destination when returning from story details.
+ */
+
 // Retrieve the Back to Feed link.
 const backToFeed = document.getElementById("back-to-feed");
 

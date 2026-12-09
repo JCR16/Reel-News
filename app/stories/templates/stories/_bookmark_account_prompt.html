@@ -1,4 +1,8 @@
-<div id="{{ prompt_id }}" class="bookmark-account-prompt" popover
+{% comment %}
+Source Attribution
+Reel News team: Renders the account prompt shown to guests who try to save a story.
+Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+{% endcomment %}<div id="{{ prompt_id }}" class="bookmark-account-prompt" popover
      role="dialog" aria-labelledby="{{ prompt_id }}-title" aria-describedby="{{ prompt_id }}-description">
     <div class="bookmark-account-header">
         <h2 id="{{ prompt_id }}-title">{{ heading }}</h2>
