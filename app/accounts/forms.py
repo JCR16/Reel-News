@@ -39,7 +39,7 @@ class SignUpForm(UserCreationForm):
                 "An account with this email address already exists."
             )
 
-        return emai
+        return email
 logger = logging.getLogger(__name__)
 
 
