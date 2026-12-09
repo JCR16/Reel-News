@@ -1,3 +1,8 @@
+/*
+ * Source Attribution
+ * Reel News team: Copies story links to the clipboard and reports the result.
+ */
+
 document.querySelectorAll(".article-share").forEach((share) => {
     const button = share.querySelector(".share-button");
     const status = share.querySelector(".article-share-status");

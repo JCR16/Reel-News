@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Builds the public feed, saved feed, story detail, and published revision history.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 
 from django.contrib.auth.views import redirect_to_login
 from django.db import InterfaceError, OperationalError

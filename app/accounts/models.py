@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Maps saved-story relationships between users and stories.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.conf import settings
 from django.db import models
 

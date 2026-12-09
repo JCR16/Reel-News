@@ -1,3 +1,6 @@
+-- Source Attribution
+-- Reel News team: Provides example operations for the Reel News schema.
+
 -- REEL NEWS: POSTGRESQL QUICK REFERENCE
 -- Replace every <placeholder> before execution.
 -- Text placeholders stay in single quotes; numeric placeholders do not.

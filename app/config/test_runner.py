@@ -1,15 +1,6 @@
-# Reel News - Custom Test Runner
-#
-# Developed by: Reel News team
-# Description: Provides readable, scenario-based test output
-# while preserving Django's standard test execution behavior.
-#
-# External libraries:
-# - Python unittest: Test execution and result reporting.
-# - Django DiscoverRunner: Django's standard test runner.
-#
-# External code:
-# - No third-party source code copied or adapted.
+# Source Attribution
+# Reel News team: Formats test scenarios, subtests, and result counts.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
 import unittest
 

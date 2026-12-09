@@ -1,19 +1,6 @@
-# Reel News - Database Models
-#
-# Developed by: Reel News team
-# Description: Defines Django ORM models for the Story and
-# StoryRevision tables in the team's PostgreSQL database.
-#
-# Database schema:
-# - Designed and implemented by the Reel News team.
-# - Django models map to existing PostgreSQL tables.
-# - managed=False prevents Django from managing these tables.
-#
-# External libraries:
-# - Django ORM: Model definitions, fields, and relationships.
-#
-# External code:
-# - No third-party source code was copied or adapted.
+# Source Attribution
+# Reel News team: Maps the Reel News story, revision, source article, publisher, and tag schema.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
 from django.db import models
 

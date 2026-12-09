@@ -1,3 +1,9 @@
+# Source Attribution
+# Reel News team: Builds article framing requests and validates labels and confidence. Prompt attribution is below.
+# Integrations: Google Gen AI SDK (Apache-2.0), https://github.com/googleapis/python-genai
+# Pydantic (MIT), https://github.com/pydantic/pydantic
+# python-dotenv (BSD-3-Clause), https://github.com/theskumar/python-dotenv
+
 import os
 import json
 from typing import Literal
@@ -11,6 +17,8 @@ from pathlib import Path
 load_dotenv()
 
 # Find the prompt relative to this file so it works from any directory.
+# Reel News team prompt in app/prompts/classify_bias.json defines article framing labels and confidence.
+# Attribution is recorded here because the prompt is consumed as runtime data.
 PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "classify_bias.json"
 
 # Classification labels based on article type

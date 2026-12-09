@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Tests account creation, invalid submissions, and uniqueness conflicts.
+# Test framework: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model

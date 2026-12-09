@@ -1,4 +1,9 @@
-<div class="article-share">
+{% comment %}
+Source Attribution
+Reel News team: Renders a copy-link action and its status message.
+Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+Unverified provenance: inline SVG artwork. See the comments at the icons.
+{% endcomment %}<div class="article-share">
     <button
         type="button"
         class="share-button"
@@ -6,7 +11,7 @@
         aria-label="Copy story link"
         title="Copy story link"
     >
-        <svg
+        {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg
             width="18"
             height="18"
             viewBox="0 0 24 24"

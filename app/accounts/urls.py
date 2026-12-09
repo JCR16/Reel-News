@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Connects signup, account settings, bookmark, and authentication routes.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.contrib.auth import views as auth_views
 from .forms import ResendPasswordResetForm
 from django.urls import path

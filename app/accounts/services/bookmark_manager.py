@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Creates, removes, and looks up a user's story bookmarks.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.db import transaction
 
 from accounts.models import Bookmark

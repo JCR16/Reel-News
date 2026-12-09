@@ -1,3 +1,7 @@
+# Source Attribution
+# Reel News team: Checks deletion eligibility and removes story records and orphaned articles.
+# Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+
 from django.db import transaction
 
 from ..models import (

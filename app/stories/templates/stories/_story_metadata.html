@@ -1,7 +1,12 @@
-<span class="article-meta">
+{% comment %}
+Source Attribution
+Reel News team: Shows story dates and source counts.
+Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
+Unverified provenance: inline SVG artwork. See the comments at the icons.
+{% endcomment %}<span class="article-meta">
     {% if story.revision_date %}
         <span class="article-meta-item">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+            {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
                  stroke-linejoin="round" aria-hidden="true">
                 {% if story.is_updated %}
@@ -17,7 +22,7 @@
         <span aria-hidden="true">·</span>
     {% endif %}
     <span class="article-meta-item">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+        {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg width="14" height="14" viewBox="0 0 24 24" fill="none"
              stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
              stroke-linejoin="round" aria-hidden="true">
             <rect x="7" y="2" width="14" height="17" rx="2" />
