@@ -163,6 +163,7 @@ if (feed) {
 
     // Temporarily retain the position from before the refresh.
     let resumePosition = null;
+    let resumePromptTimer;
 
     // Retrieve the current feed URL, including any filters or sorting.
     function getFeedUrl() {
@@ -327,10 +328,12 @@ if (feed) {
 
         // Display the prompt.
         resumePrompt.hidden = false;
+        resumePromptTimer = window.setTimeout(hideResumePrompt, 15_000);
     }
 
     // Hide the resume reading prompt and discard its saved position.
     function hideResumePrompt() {
+        window.clearTimeout(resumePromptTimer);
         if (resumePrompt) {
             resumePrompt.hidden = true;
         }
