@@ -1,0 +1,4 @@
+{% extends "registration/auth_base.html" %}
+{% block viewport_options %}, viewport-fit=cover{% endblock %}
+{% block extra_head %}{% include "stories/_navigation_assets.html" %}{% endblock %}
+{% block navigation %}{% include "stories/_navigation.html" with active="profile" %}{% endblock %}

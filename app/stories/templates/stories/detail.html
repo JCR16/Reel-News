@@ -23,6 +23,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
     <script src="{% static 'stories/js/source-groups.js' %}" defer></script>
 
+    {% include "stories/_navigation_assets.html" %}
 </head>
 <body class="detail-page">
 
@@ -211,5 +212,6 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         </article>
 
     </main>
+    {% include "stories/_navigation.html" %}
 </body>
 </html>
