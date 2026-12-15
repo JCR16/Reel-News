@@ -39,7 +39,7 @@ class NavigationTests(SimpleTestCase):
                 self.assertIn(f'href="{reverse("account_settings")}"', nav)
                 if active != "Feed":
                     self.assertIn(f'data-feed-return href="{reverse("feed")}"', nav)
-                if active == "Profile" or template == "stories/detail.html":
+                if active in ("Profile", "Saved") or template == "stories/detail.html":
                     self.assertEqual(html.count("data-feed-return"), 2)
                 if template == "stories/detail.html":
                     self.assertIn('class="story-actions"', html)

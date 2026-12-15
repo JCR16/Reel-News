@@ -23,6 +23,30 @@ body.auth-page {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
+:is(.story-detail-page, .saved-stories) .back-link {
+  color: #e4e8ed;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-decoration: none;
+}
+
+:is(.story-detail-page, .saved-stories) .back-link:hover {
+  text-decoration: underline;
+}
+
+.saved-stories > .back-link {
+  display: block;
+  width: fit-content;
+  margin-bottom: 16px;
+}
+
+.saved-stories > .back-link:focus-visible {
+  outline: 2px solid #4496fb;
+  outline-offset: 4px;
+}
+
 .navigation-pill {
   position: fixed;
   inset-inline-start: 50vw;

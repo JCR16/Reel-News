@@ -3,7 +3,7 @@ Source Attribution
 Reel News team: Renders public revision history and associated metadata.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 Unverified provenance: inline SVG artwork. See the comments at the icons.
-{% endcomment %}﻿{% load static %}
+{% endcomment %}{% load static %}
 <!DOCTYPE html>
 <html lang="en" class="history-page">
 <head>
@@ -12,7 +12,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <title>Story History | Reel News</title>
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
-    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}?v=revision-metadata">
+    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}?v=history-background">
     {% include "stories/_navigation_assets.html" %}
 </head>
 <body class="detail-page">
