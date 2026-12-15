@@ -6,22 +6,35 @@
 document.querySelectorAll(".article-share").forEach((share) => {
     const button = share.querySelector(".share-button");
     const status = share.querySelector(".article-share-status");
+    const storyFeed = share.closest(".feed");
     let statusTimeout;
+    let request = 0;
 
-    button.addEventListener("click", async () => {
+    function clearStatus() {
+        request++;
         window.clearTimeout(statusTimeout);
         status.textContent = "";
+        storyFeed?.removeEventListener("scroll", clearStatus);
+    }
 
+    button.addEventListener("click", async () => {
+        clearStatus();
+        const currentRequest = request;
+        storyFeed?.addEventListener("scroll", clearStatus, { passive: true });
+
+        let message;
         try {
             const storyUrl = new URL(button.dataset.shareUrl, window.location.origin);
             await navigator.clipboard.writeText(storyUrl.href);
-            status.textContent = "Link copied";
+            message = "Link copied";
         } catch {
-            status.textContent = "Couldn’t copy link";
+            message = "Couldn’t copy link";
         }
 
-        statusTimeout = window.setTimeout(() => {
-            status.textContent = "";
-        }, 2500);
+        // Ignore clipboard results that arrive after leaving the card.
+        if (currentRequest === request) {
+            status.textContent = message;
+            statusTimeout = window.setTimeout(clearStatus, 2500);
+        }
     });
 });

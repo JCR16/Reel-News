@@ -469,6 +469,10 @@ html.saved-stories-document {
 }
 
 .feed-story-actions {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   position: fixed;
   inset-inline-start: 50%;
   inset-block-end: calc(var(--navigation-pill-bottom) + (var(--navigation-pill-height) - var(--feed-action-size)) / 2);
@@ -514,6 +518,44 @@ html.saved-stories-document {
   height: 22px;
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+.feed-story-actions button svg {
+  opacity: calc(0.4 + 0.6 * var(--resume-progress, 1));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feed-story-actions button svg {
+    transition: opacity 150ms ease;
+  }
+}
+
+.feed-story-actions:disabled button {
+  cursor: default;
+}
+
+/* Blend the shared outline and fade only the blue interior, keeping the stroke opaque. */
+.feed-story-actions:disabled .bookmark-button[aria-pressed] svg {
+  color: color-mix(in srgb, var(--bookmark-saved-color) calc(var(--bookmark-preview) * 100%), currentColor);
+  fill: var(--bookmark-saved-color);
+  fill-opacity: var(--bookmark-preview);
+}
+
+.feed-action-status:not(:empty) {
+  position: fixed;
+  inset-block-end: calc(var(--navigation-pill-bottom) + var(--navigation-pill-height) + 8px);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bottom-controls-color);
+  color: white;
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 10;
 }
 
 .article-card-controls .bookmark-button:disabled {

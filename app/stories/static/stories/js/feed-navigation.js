@@ -42,25 +42,115 @@ if (profileToggle && profilePopup) {
 }
 
 if (feed) {
-    const storyActions = document.querySelector(".feed-story-actions");
-    let activeStoryCard = null;
+    const bookmarkPrompt = document.getElementById("bookmark-account-prompt");
 
-    function showStoryActions(card) {
-        if (!card || card === activeStoryCard) {
+    const storyActions = document.querySelector(".feed-story-actions");
+    const actionStatus = document.querySelector(".feed-action-status");
+    const cards = Array.from(feed.querySelectorAll(".article-card[data-story-id]"));
+    const pill = document.querySelector(".navigation-pill");
+    // Keep references to the live saved states as controls move into the fieldset.
+    const bookmarks = cards.map(card => card.querySelector(".bookmark-button[aria-pressed]"));
+    let displayedCard = null;
+    let displayedIndex = -1;
+    let resumeTarget = null;
+    let settleFrame;
+    let feedbackTimer;
+
+    function updateBookmarkPreview() {
+        if (resumeTarget) {
+            // Ignore intermediate stories. Reveal the destination as it crosses the pill.
+            const target = resumeTarget.card.getBoundingClientRect();
+            const bounds = pill.getBoundingClientRect();
+            const overlap = Math.min(target.bottom, bounds.bottom) - Math.max(target.top, bounds.top);
+            const progress = Math.max(0, Math.min(1, overlap / bounds.height));
+            storyActions.style.setProperty("--resume-progress", progress);
+            if (bookmarks[displayedIndex]) {
+                const from = Number(bookmarks[displayedIndex].getAttribute("aria-pressed") === "true");
+                const to = Number(resumeTarget.bookmark.getAttribute("aria-pressed") === "true");
+                storyActions.style.setProperty("--bookmark-preview", from + (to - from) * progress);
+            }
             return;
         }
 
-        const controls = card.querySelector(".article-card-controls");
-
-        if (activeStoryCard) {
-            activeStoryCard.append(storyActions.firstElementChild);
+        if (!bookmarks[0]) {
+            return;
         }
 
-        storyActions.append(controls);
-        activeStoryCard = card;
+        const viewport = feed.getBoundingClientRect();
+        const bounds = pill.getBoundingClientRect();
+        const padding = Math.min(bounds.height / 2, Math.max(0, viewport.bottom - bounds.bottom));
+        const index = Math.floor(feed.scrollTop / cards[0].getBoundingClientRect().height);
+        const upper = Math.max(0, Math.min(index, cards.length - 1));
+        const lower = Math.min(upper + 1, cards.length - 1);
+        const boundary = cards[upper].getBoundingClientRect().bottom;
+        const center = (bounds.top + bounds.bottom) / 2;
+        let halfRange = bounds.height / 2 + padding;
+        // On the way back, start revealing the previous story before the final
+        // snap frames. Anchor to the settled card so reversing retraces the fade.
+        if (upper < displayedIndex && boundary < center) {
+            halfRange += bounds.height;
+        }
+        const distance = 0.5 + (center - boundary) / (2 * halfRange);
+        const t = Math.max(0, Math.min(1, distance));
+        // Blend linear and smoothstep easing to soften the ends without rushing the middle.
+        const progress = (t + t * t * (3 - 2 * t)) / 2;
+        const from = Number(bookmarks[upper].getAttribute("aria-pressed") === "true");
+        const to = Number(bookmarks[lower].getAttribute("aria-pressed") === "true");
+        storyActions.style.setProperty("--bookmark-preview", from + (to - from) * progress);
     }
 
-    showStoryActions(feed.querySelector(".article-card[data-story-id]"));
+    function isSnapped(card) {
+        return card && Math.abs(getCardTop(card) - feed.scrollTop) <= 1;
+    }
+
+    function lockStoryActions() {
+        // The fieldset lock is independent of each bookmark's request state.
+        if (!storyActions.disabled) {
+            storyActions.disabled = true;
+            feedbackTimer = window.setTimeout(() => {
+                actionStatus.textContent = "Bookmark and share will be available when the story settles.";
+            }, 2000);
+        }
+    }
+
+    function settleStoryActions(event) {
+        window.cancelAnimationFrame(settleFrame);
+        const card = cards.find(isSnapped);
+        if (!card) {
+            return;
+        }
+        // Only a completed scroll can settle an interrupted resume on another card.
+        if (resumeTarget && card !== resumeTarget.card && event?.type !== "scrollend" && "onscrollend" in feed) {
+            return;
+        }
+
+        // Move the story's own controls, preserving saved state and pending requests.
+        if (card !== displayedCard) {
+            const controls = card.querySelector(".article-card-controls");
+            displayedCard?.append(storyActions.firstElementChild);
+            storyActions.append(controls);
+            displayedCard = card;
+            displayedIndex = cards.indexOf(card);
+        }
+        resumeTarget = null;
+        storyActions.style.removeProperty("--resume-progress");
+        storyActions.disabled = false;
+        storyActions.style.removeProperty("--bookmark-preview");
+        window.clearTimeout(feedbackTimer);
+        actionStatus.textContent = "";
+    }
+
+    // Guard activation even before a queued scroll event reaches the main thread.
+    storyActions.addEventListener("click", (event) => {
+        if (storyActions.disabled || !isSnapped(displayedCard)) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    }, true);
+
+    feed.addEventListener("scrollsnapchange", settleStoryActions);
+    feed.addEventListener("scrollend", settleStoryActions);
+    settleStoryActions();
 
     document.getElementById("refresh-feed")?.addEventListener("click", () => {
         window.location.reload();
@@ -254,10 +344,16 @@ if (feed) {
             const prefersReducedMotion = window.matchMedia(
                 "(prefers-reduced-motion: reduce)"
             ).matches;
-            restoreStoryPosition(
-                resumePosition,
-                prefersReducedMotion ? "instant" : "smooth"
-            );
+            const target = findStoryCard(resumePosition.storyId);
+            if (target && !isSnapped(target)) {
+                resumeTarget = { card: target, bookmark: bookmarks[cards.indexOf(target)] };
+                lockStoryActions();
+                storyActions.style.setProperty("--resume-progress", "0");
+                restoreStoryPosition(
+                    resumePosition,
+                    prefersReducedMotion ? "instant" : "smooth"
+                );
+            }
         }
 
         hideResumePrompt();
@@ -278,7 +374,21 @@ if (feed) {
     // Dismiss the resume prompt when the user reaches the
     // third story or their previously viewed story.
     feed.addEventListener("scroll", () => {
-        // Only check while the prompt is active.
+        updateBookmarkPreview();
+        lockStoryActions();
+
+        // If native snap events are delayed or unavailable, require a quiet
+        // frame and a card aligned with the feed before unlocking.
+        window.cancelAnimationFrame(settleFrame);
+        settleFrame = window.requestAnimationFrame(() => {
+            settleFrame = window.requestAnimationFrame(settleStoryActions);
+        });
+
+        if (bookmarkPrompt?.matches(":popover-open")) {
+            bookmarkPrompt.hidePopover();
+        }
+
+        // Only check while the resume prompt is active.
         if (!resumePosition) {
             return;
         }
@@ -291,8 +401,6 @@ if (feed) {
             hideResumePrompt();
             return;
         }
-
-        const cards = feed.querySelectorAll(".article-card[data-story-id]");
 
         // Ensure the feed contains at least three stories.
         if (cards.length < 3) {
@@ -323,7 +431,6 @@ if (feed) {
                 }
 
                 collapseSummariesOutside(entry.target);
-                showStoryActions(entry.target);
 
                 // Capture the position of the visible story.
                 const position = getStoryPosition(entry.target);
@@ -353,10 +460,7 @@ if (feed) {
         restoreFeedPosition(event);
 
         // Begin observing all valid story cards.
-        feed.querySelectorAll(".article-card[data-story-id]")
-            .forEach((card) => {
-                readingObserver.observe(card);
-            });
+        cards.forEach((card) => readingObserver.observe(card));
     }
 
     // Initialize whenever the feed page is displayed.

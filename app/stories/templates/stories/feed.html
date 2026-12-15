@@ -24,14 +24,14 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-stories-root-background">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=resume-icon-fade">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>
-    <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
+    <script src="{% static 'stories/js/feed-share.js' %}?v=snap-actions" defer></script>
     <!-- Summary expansion JavaScript -->
     <script src="{% static 'stories/js/summary-toggle.js' %}?v=summary-continuation-highlight" defer></script>
     <!-- Feed navigation JavaScript -->
-    <script src="{% static 'stories/js/feed-navigation.js' %}?v=feed-nav-actions" defer></script>
+    <script src="{% static 'stories/js/feed-navigation.js' %}?v=resume-icon-fade" defer></script>
 
 </head>
 
@@ -115,7 +115,8 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% endif %}
 
     {% if not saved_only %}
-        <div class="feed-story-actions" role="group" aria-label="Current story actions"></div>
+        <div class="feed-action-status" role="status"></div>
+        <fieldset class="feed-story-actions" aria-label="Current story actions" disabled></fieldset>
     {% endif %}
     <nav class="navigation-pill" aria-label="Main navigation">
         {% if saved_only %}
