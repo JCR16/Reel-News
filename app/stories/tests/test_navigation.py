@@ -27,6 +27,7 @@ class NavigationTests(SimpleTestCase):
                 })
                 self.assertEqual(html.count('class="navigation-pill"'), 1)
                 self.assertEqual(html.count("stories/js/navigation.js"), 1)
+                self.assertEqual(html.count("stories/js/feed-session.js"), 1)
                 self.assertEqual(html.count("stories/css/navigation.css"), 1)
                 nav = html.split('class="navigation-pill"')[1].split("</nav>")[0]
                 items = re.findall(r'class="navigation-pill-item"([^>]*)>.*?</svg>\s*(\w+)', nav, re.S)
@@ -37,7 +38,9 @@ class NavigationTests(SimpleTestCase):
                 self.assertIn(f'href="{reverse("feed")}?filter=saved"', nav)
                 self.assertIn(f'href="{reverse("account_settings")}"', nav)
                 if active != "Feed":
-                    self.assertIn(f'href="{reverse("feed")}"', nav)
+                    self.assertIn(f'data-feed-return href="{reverse("feed")}"', nav)
+                if active == "Profile" or template == "stories/detail.html":
+                    self.assertEqual(html.count("data-feed-return"), 2)
                 if template == "stories/detail.html":
                     self.assertIn('class="story-actions"', html)
                     self.assertIn('class="bookmark-button"', html)
@@ -62,3 +65,5 @@ class NavigationTests(SimpleTestCase):
                 html = render_to_string(f"registration/{page}.html")
                 self.assertNotIn("navigation-pill", html)
                 self.assertNotIn("stories/js/navigation.js", html)
+                self.assertEqual(html.count("stories/js/feed-session.js"), 1)
+                self.assertIn(f'data-feed-return href="{reverse("feed")}"', html)

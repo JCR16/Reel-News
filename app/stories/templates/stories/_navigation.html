@@ -1,7 +1,7 @@
 {% comment %}Reel News team: Shared navigation and guest Saved prompt.{% endcomment %}
 <nav class="navigation-pill" aria-label="Main navigation">
     {% if active != "feed" %}
-    <a class="navigation-pill-item" href="{% url 'feed' %}">
+    <a class="navigation-pill-item" data-feed-return href="{% url 'feed' %}">
     {% else %}
     <button class="navigation-pill-item" id="refresh-feed" type="button" aria-current="page">
     {% endif %}

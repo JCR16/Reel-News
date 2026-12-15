@@ -16,8 +16,6 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
 
-    <!-- Story detail navigation JavaScript -->
-    <script src="{% static 'stories/js/detail-navigation.js' %}" defer></script>
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
@@ -42,7 +40,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
             {% if request.GET.from == "saved" %}
                 <a class="back-link" href="{% url 'feed' %}?filter=saved">&larr; Back to Saved Stories</a>
             {% else %}
-                <a class="back-link" id="back-to-feed" data-story-id="{{ story.storyid }}"
+                <a class="back-link" id="back-to-feed" data-feed-return
                    href="{% url 'feed' %}">&larr; Back to Feed</a>
             {% endif %}
 
