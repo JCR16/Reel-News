@@ -390,17 +390,6 @@ body.detail-page {
   margin-bottom: 16px;
 }
 
-.story-detail-page .back-link {
-  color: #e4e8ed;
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.story-detail-page .back-link:hover {
-  text-decoration: underline;
-}
-
 .story-detail-page .detail-lower-background::before {
   top: 0;
 }
@@ -452,7 +441,7 @@ body.detail-page {
 }
 
 .story-actions .history-button:hover {
-  background: #1c3146;
+  background-color: #0d2238;
 }
 
 .story-actions :is(.bookmark-button, .share-button) {

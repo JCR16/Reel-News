@@ -24,14 +24,15 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-stories-root-background">
+    {% include "stories/_navigation_assets.html" with feed_fonts=True %}
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=shared-nav">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>
-    <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
+    <script src="{% static 'stories/js/feed-share.js' %}?v=snap-actions" defer></script>
     <!-- Summary expansion JavaScript -->
     <script src="{% static 'stories/js/summary-toggle.js' %}?v=summary-continuation-highlight" defer></script>
     <!-- Feed navigation JavaScript -->
-    <script src="{% static 'stories/js/feed-navigation.js' %}?v=feed-nav-actions" defer></script>
+    <script src="{% static 'stories/js/feed-navigation.js' %}?v=feed-session" defer></script>
 
 </head>
 
@@ -115,56 +116,17 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% endif %}
 
     {% if not saved_only %}
-        <div class="feed-story-actions" role="group" aria-label="Current story actions"></div>
+        <div class="feed-action-status" role="status"></div>
+        <fieldset class="feed-story-actions" aria-label="Current story actions" disabled></fieldset>
     {% endif %}
-    <nav class="navigation-pill" aria-label="Main navigation">
-        {% if saved_only %}
-        <a class="navigation-pill-item" href="{% url 'feed' %}">
-        {% else %}
-        <button class="navigation-pill-item" id="refresh-feed" type="button" aria-current="page">
-        {% endif %}
-            {% comment %}Matches Lucide house (ISC), https://lucide.dev/icons/house . License: https://github.com/lucide-icons/lucide/blob/main/LICENSE{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-                <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            </svg>
-            Feed
-        {% if saved_only %}</a>{% else %}</button>{% endif %}
-        <button class="navigation-pill-item" type="button" disabled>
-            {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />
-            </svg>
-            Topics
-        </button>
-        {% if not feed_unavailable and user.is_authenticated %}
-        <a class="navigation-pill-item" href="{% url 'feed' %}?filter=saved"{% if saved_only %} aria-current="page"{% endif %}>
-        {% elif not feed_unavailable %}
-        <button class="navigation-pill-item" type="button" popovertarget="saved-account-prompt">
-        {% else %}
-        <button class="navigation-pill-item" type="button" disabled>
-        {% endif %}
-            {% comment %}Matches Lucide bookmark (ISC), https://lucide.dev/icons/bookmark . License: https://github.com/lucide-icons/lucide/blob/main/LICENSE{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z" />
-            </svg>
-            Saved
-        {% if not feed_unavailable and user.is_authenticated %}</a>{% else %}</button>{% endif %}
-        <button class="navigation-pill-item" id="feed-profile-toggle" type="button"
-                {% if feed_unavailable %}disabled{% else %}aria-expanded="false" aria-controls="feed-profile-popup"{% endif %}>
-            {% comment %}Matches Lucide user-round (ISC), https://lucide.dev/icons/user-round . License: https://github.com/lucide-icons/lucide/blob/main/LICENSE{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="8" r="5" />
-                <path d="M20 21a8 8 0 0 0-16 0" />
-            </svg>
-            Profile
-        </button>
-        {% if not feed_unavailable %}
-            {% include "stories/_feed_profile_popup.html" %}
-        {% endif %}
-    </nav>
+    {% if saved_only %}
+        {% include "stories/_navigation.html" with active="saved" %}
+    {% else %}
+        {% include "stories/_navigation.html" with active="feed" %}
+    {% endif %}
 
-    {% if not feed_unavailable and not user.is_authenticated %}
-        {% include "stories/_bookmark_account_prompt.html" with prompt_id="saved-account-prompt" heading="Your Saved Stories" description="Log in or create an account to save stories and access your personal news library." only %}
-        {% if not saved_only and stories %}
-            {% include "stories/_bookmark_account_prompt.html" with prompt_id="bookmark-account-prompt" heading="Save this story" description="Log in or create an account to save stories and revisit them later." only %}
-        {% endif %}
+    {% if not feed_unavailable and not user.is_authenticated and not saved_only and stories %}
+        {% include "stories/_bookmark_account_prompt.html" with prompt_id="bookmark-account-prompt" heading="Save this story" description="Log in or create an account to save stories and revisit them later." only %}
     {% endif %}
 
     {% if not saved_only %}
