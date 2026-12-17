@@ -2,8 +2,17 @@
 # Reel News team: Defines editorial forms for source articles, story generation, revisions, and tags.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+import re
+
 from django import forms
 from stories.models import Publisher, Story, Tag
+
+
+def _normalize_publisher_name(name):
+    normalized = name.casefold()
+    normalized = re.sub(r"^[\W_]*the(?=$|[\W_])", "", normalized)
+    return "".join(character for character in normalized if character.isalnum())
+
 
 class ArticleInputForm(forms.Form):
     """
@@ -93,10 +102,19 @@ class PublisherAdminForm(forms.ModelForm):
 
     def clean_name(self):
         name = self.cleaned_data["name"]
-        if name and Publisher.objects.filter(name__iexact=name).exclude(
-            pk=self.instance.pk
-        ).exists():
-            raise forms.ValidationError("A publisher with this name already exists.")
+        if name:
+            normalized_name = _normalize_publisher_name(name)
+            for publisher in Publisher.objects.all():
+                if publisher.pk == self.instance.pk:
+                    continue
+                if (
+                    publisher.name
+                    and _normalize_publisher_name(publisher.name)
+                    == normalized_name
+                ):
+                    raise forms.ValidationError(
+                        f'A publisher named "{publisher.name}" already exists.'
+                    )
         return name
 
 
