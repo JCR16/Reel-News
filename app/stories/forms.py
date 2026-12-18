@@ -6,6 +6,7 @@ import re
 from urllib.parse import urlsplit
 
 from django import forms
+from django.conf import settings
 from django.urls import reverse
 from django.utils.html import format_html
 from stories.models import Publisher, Story, Tag
@@ -149,7 +150,28 @@ class RevisionRejectionForm(forms.Form):
 class PublisherAdminForm(forms.ModelForm):
     class Meta:
         model = Publisher
-        fields = "__all__"
+        exclude = ("location",)
+        labels = {"region": "State / Province / Region"}
+
+    class Media:
+        suffix = "" if settings.DEBUG else ".min"
+        css = {
+            "all": (
+                "admin/css/vendor/select2/select2.min.css",
+                "admin/css/autocomplete.css",
+                "stories/css/publisher-country.css",
+            ),
+        }
+        js = (
+            f"admin/js/vendor/jquery/jquery{suffix}.js",
+            "admin/js/vendor/select2/select2.full.min.js",
+            "admin/js/jquery.init.js",
+            "stories/js/publisher-country.js",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].required = True
 
     def clean_name(self):
         name = self.cleaned_data["name"]

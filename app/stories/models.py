@@ -2,7 +2,9 @@
 # Reel News team: Maps the Reel News story, revision, source article, publisher, and tag schema.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+from django.core.exceptions import ValidationError
 from django.db import models
+from django_countries import countries
 
 class Story(models.Model):
     storyid = models.AutoField(
@@ -108,6 +110,9 @@ class Publisher(models.Model):
     )
     name = models.CharField(max_length=255, blank=True, null=True)
     location = models.CharField(max_length=255, blank=True, null=True)
+    city = models.CharField(max_length=100, blank=True, null=True)
+    region = models.CharField(max_length=100, blank=True, null=True)
+    country = models.CharField(max_length=2, choices=countries, blank=True, null=True)
     logourl = models.TextField(
         db_column="logoURL",
         blank=True,
@@ -129,6 +134,25 @@ class Publisher(models.Model):
         blank=True,
         null=True,
     )
+
+    def clean(self):
+        super().clean()
+        if not self.country and any((part or "").strip() for part in (self.city, self.region)):
+            raise ValidationError({"country": "Select a country when entering a city or region."})
+
+    @property
+    def formatted_location(self):
+        if not self.country:
+            return ""
+        city = (self.city or "").strip()
+        region = (self.region or "").strip()
+        if self.country == "US":
+            place = "Washington, D.C." if region == "District of Columbia" else region or city
+            country = "USA"
+        else:
+            place = city or region
+            country = "UK" if self.country == "GB" else self.get_country_display()
+        return f"{place}, {country}" if place else country
 
     def __str__(self):
         # Display the publisher's name instead of "Publisher object (ID)".

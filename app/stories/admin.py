@@ -78,7 +78,7 @@ class PublisherAdmin(admin.ModelAdmin):
     form = PublisherAdminForm
 
     # Display these columns in the publisher list.
-    list_display = ("publisherid", "name", "biascategory", "location")
+    list_display = ("publisherid", "name", "biascategory", "formatted_location")
 
     # Allow administrators to search publishers by name.
     search_fields = ("name",)

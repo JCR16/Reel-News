@@ -11,6 +11,12 @@ from stories.models import Publisher
 class PublisherAdminFormTests(SimpleTestCase):
     """Verify normalized duplicate detection for publisher names."""
 
+    def test_name_is_required(self):
+        for data in ({}, {"name": ""}, {"name": "  \t\n "}):
+            with self.subTest(data=data):
+                form = PublisherAdminForm(data=data)
+                self.assertTrue(form.has_error("name", "required"))
+
     def clean_name(self, name, publishers=(), instance=None):
         form = PublisherAdminForm(instance=instance)
         form.cleaned_data = {"name": name}
