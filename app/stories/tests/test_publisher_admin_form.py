@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
+from django.utils.safestring import SafeData
 
 from stories.forms import PublisherAdminForm
 from stories.models import Publisher
@@ -15,6 +16,12 @@ class PublisherAdminFormTests(SimpleTestCase):
         form.cleaned_data = {"name": name}
         with patch.object(Publisher.objects, "all", return_value=publishers):
             return form.clean_name()
+
+    def clean_landingpage(self, landingpage, publishers=(), instance=None):
+        form = PublisherAdminForm(instance=instance)
+        form.cleaned_data = {"landingpage": landingpage}
+        with patch.object(Publisher.objects, "all", return_value=publishers):
+            return form.clean_landingpage()
 
     def test_normalized_name_variations_are_duplicates(self):
         cases = (
@@ -34,22 +41,31 @@ class PublisherAdminFormTests(SimpleTestCase):
     def test_duplicate_error_includes_existing_publisher_name(self):
         existing = Publisher(publisherid=1, name="The National Review")
 
-        with self.assertRaisesMessage(
-            ValidationError,
-            'A publisher named "The National Review" already exists.',
-        ):
+        with self.assertRaises(ValidationError) as raised:
             self.clean_name("National Review", [existing])
 
-    def test_editing_publisher_does_not_match_itself(self):
-        existing = Publisher(publisherid=1, name="National Review")
+        message = raised.exception.messages[0]
+        self.assertIn(
+            'A publisher named "The National Review" already exists.',
+            message,
+        )
+        self.assertIn("View duplicate publisher", message)
+        self.assertIn('target="_blank"', message)
+        self.assertIn('rel="noopener noreferrer"', message)
+        self.assertIsInstance(message, SafeData)
 
-        result = self.clean_name(
-            "The National Review",
-            [existing],
-            instance=existing,
+    def test_duplicate_publisher_name_is_html_escaped(self):
+        existing = Publisher(
+            publisherid=4,
+            name="<img src=x onerror=alert(1)>",
         )
 
-        self.assertEqual(result, "The National Review")
+        with self.assertRaises(ValidationError) as raised:
+            self.clean_name("imgsrcxonerroralert1", [existing])
+
+        message = raised.exception.messages[0]
+        self.assertIn("&lt;img", message)
+        self.assertNotIn("<img", message)
 
     def test_nonduplicate_name_is_returned_unchanged(self):
         original_name = "  New---Journal "
@@ -65,3 +81,72 @@ class PublisherAdminFormTests(SimpleTestCase):
         result = self.clean_name("Apple Insider Weekly", [existing])
 
         self.assertEqual(result, "Apple Insider Weekly")
+
+    def test_normalized_landingpage_variations_are_duplicates(self):
+        existing = Publisher(
+            publisherid=2,
+            name="The Wall Street Journal",
+            landingpage="https://www.wsj.com/",
+        )
+        landingpages = (
+            "http://wsj.com/markets",
+            "HTTPS://WWW.WSJ.COM/about/",
+            "www.WSJ.com/opinion",
+        )
+
+        for landingpage in landingpages:
+            with self.subTest(landingpage=landingpage):
+                with self.assertRaises(ValidationError):
+                    self.clean_landingpage(landingpage, [existing])
+
+    def test_duplicate_landingpage_error_has_safe_new_tab_link(self):
+        existing = Publisher(
+            publisherid=2,
+            name="The Wall Street Journal",
+            landingpage="https://www.wsj.com/",
+        )
+
+        with self.assertRaises(ValidationError) as raised:
+            self.clean_landingpage("http://wsj.com/markets", [existing])
+
+        message = raised.exception.messages[0]
+        self.assertIn(
+            'This domain is already associated with "The Wall Street Journal".',
+            message,
+        )
+        self.assertIn("View duplicate publisher", message)
+        self.assertIn('target="_blank"', message)
+        self.assertIn('rel="noopener noreferrer"', message)
+        self.assertIsInstance(message, SafeData)
+
+    def test_editing_publisher_does_not_match_its_name_or_domain(self):
+        existing = Publisher(
+            publisherid=3,
+            name="The Wall Street Journal",
+            landingpage="https://www.wsj.com/",
+        )
+
+        self.assertEqual(
+            self.clean_name("Wall Street Journal", [existing], instance=existing),
+            "Wall Street Journal",
+        )
+        self.assertEqual(
+            self.clean_landingpage(
+                "http://wsj.com/markets",
+                [existing],
+                instance=existing,
+            ),
+            "http://wsj.com/markets",
+        )
+
+    def test_nonduplicate_landingpage_is_returned_unchanged(self):
+        original_landingpage = "  HTTPS://www.newspaper.com/section  "
+        existing = Publisher(
+            publisherid=2,
+            name="The Wall Street Journal",
+            landingpage="https://www.wsj.com/",
+        )
+
+        result = self.clean_landingpage(original_landingpage, [existing])
+
+        self.assertEqual(result, original_landingpage)
