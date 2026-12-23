@@ -109,6 +109,14 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                     {% endif %}
                 </p>
 
+                {% if tags %}
+                    <ul class="story-topics" aria-label="Story topics">
+                        {% for tag in tags %}
+                            <li>{{ tag }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
                 <div class="story-actions">
                     {% if can_bookmark %}
                         {% include "stories/_bookmark_button.html" with story_id=story.storyid bookmarked=bookmarked only %}

@@ -448,6 +448,28 @@ body.detail-page {
   line-height: 20px;
 }
 
+.story-overview .story-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.story-topics > li {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #263c53;
+  color: #bdd4eb;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .story-actions .history-button {
   margin-inline-start: auto;
   min-height: 38px;
