@@ -118,6 +118,45 @@ class PublisherAdmin(admin.ModelAdmin):
     logo_batch_size = 3
     logo_budget_seconds = 18
 
+    def get_urls(self):
+        lookup = self.admin_site.admin_view(self.find_logo)
+        return [
+            path("find-logo/", lookup, name="stories_publisher_find_logo"),
+            path("<int:object_id>/find-logo/", lookup, name="stories_publisher_find_logo"),
+        ] + super().get_urls()
+
+    def find_logo(self, request, object_id=None):
+        """Preview a discovered URL without persisting any form data."""
+        if request.method != "POST":
+            return HttpResponseNotAllowed(["POST"])
+        if object_id is None:
+            if not self.has_add_permission(request):
+                raise PermissionDenied
+        else:
+            publisher = self.get_object(request, str(object_id))
+            if publisher is None:
+                raise Http404
+            if not self.has_change_permission(request, publisher):
+                raise PermissionDenied
+
+        page = request.POST.get("landingpage", "").strip()
+        if not page:
+            return JsonResponse({"error": LogoIssue.MISSING}, status=400)
+        validate_url = URLValidator(schemes=["http", "https"])
+        try:
+            validate_url(page)
+        except ValidationError:
+            return JsonResponse({"error": LogoIssue.INVALID}, status=400)
+
+        try:
+            result = discover_publisher_logo_result(page)
+            if not result.url:
+                return JsonResponse({"error": result.issue or LogoIssue.NO_ICON}, status=422)
+            validate_url(result.url)
+        except Exception:
+            return JsonResponse({"error": LogoIssue.FAILED}, status=502)
+        return JsonResponse({"url": result.url})
+
     @admin.action(permissions=["change"], description="Discover missing logos")
     def discover_missing_logos(self, request, queryset):
         if not self.has_change_permission(request):

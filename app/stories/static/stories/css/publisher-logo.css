@@ -1,0 +1,28 @@
+#publisher_form .publisher-logo-controls {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    vertical-align: middle;
+    gap: 6px;
+    margin-inline-start: 8px;
+    color: var(--body-quiet-color);
+    font-size: 0.8125rem;
+}
+
+#publisher_form .publisher-logo-preview {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 6px;
+    background: var(--darkened-bg);
+}
+
+#publisher_form .publisher-logo-controls button {
+    white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+    #publisher_form .publisher-logo-controls {
+        margin: 6px 0 0;
+    }
+}

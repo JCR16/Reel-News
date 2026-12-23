@@ -11,6 +11,17 @@ from stories.models import Publisher
 class PublisherAdminFormTests(SimpleTestCase):
     """Verify normalized duplicate detection for publisher names."""
 
+    def test_bias_source_links_urls_and_accepts_plain_text(self):
+        publisher = Publisher(biassource="https://example.com/rating")
+        field = PublisherAdminForm(instance=publisher)["biassource"]
+        self.assertEqual(field.label, "Bias source")
+        self.assertIn('href="https://example.com/rating"', str(field))
+        publisher.biassource = "Editorial review"
+        field = PublisherAdminForm(instance=publisher)["biassource"]
+        self.assertIn('type="text"', str(field))
+        self.assertNotIn("<a ", str(field))
+        self.assertEqual(field.field.clean("Editorial review"), "Editorial review")
+
     def test_name_is_required(self):
         for data in ({}, {"name": ""}, {"name": "  \t\n "}):
             with self.subTest(data=data):
