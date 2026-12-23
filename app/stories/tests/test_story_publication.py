@@ -55,11 +55,14 @@ class StoryApprovalTests(SimpleTestCase):
             10, 20
         ]
 
+        reviewer = MagicMock(is_authenticated=True)
         # Execute the service without opening a database transaction.
         result = approve_revision.__wrapped__(
             story_id=1,
             expected_revision_num=1,
+            reviewed_by_user=reviewer,
         )
+        self.assertIs(self.revision.reviewed_by_user, reviewer)
 
         # Verify that the correct story was retrieved with a lock.
         mock_story.objects.select_for_update.assert_called_once_with()
@@ -75,7 +78,7 @@ class StoryApprovalTests(SimpleTestCase):
         # Verify that the revision was published.
         self.assertEqual(self.revision.status, "Published")
         self.revision.save.assert_called_once_with(
-            update_fields=["status"]
+            update_fields=["status", "reviewed_by_user"]
         )
 
         # Verify that the story was published.
@@ -141,8 +144,9 @@ class StoryApprovalTests(SimpleTestCase):
 
         # Verify that the new revision was published.
         self.assertEqual(self.revision.status, "Published")
+        self.assertIsNone(self.revision.reviewed_by_user)
         self.revision.save.assert_called_once_with(
-            update_fields=["status"]
+            update_fields=["status", "reviewed_by_user"]
         )
 
         # Verify that the published pointer advanced while
@@ -477,12 +481,15 @@ class StoryRejectionTests(SimpleTestCase):
             self.story
         )
 
+        reviewer = MagicMock(is_authenticated=True)
         # Reject the revision using feedback containing extra whitespace.
         result = reject_revision.__wrapped__(
             story_id=1,
             feedback="  Needs more neutral language.  ",
             expected_revision_num=1,
+            reviewed_by_user=reviewer,
         )
+        self.assertIs(self.revision.reviewed_by_user, reviewer)
 
         # Verify that the correct story was retrieved with a lock.
         mock_story.objects.select_for_update.assert_called_once_with()
@@ -503,7 +510,7 @@ class StoryRejectionTests(SimpleTestCase):
         )
 
         self.revision.save.assert_called_once_with(
-            update_fields=["status", "reviewfeedback"]
+            update_fields=["status", "reviewfeedback", "reviewed_by_user"]
         )
 
         # Verify that the unpublished story now requires changes.
@@ -536,6 +543,7 @@ class StoryRejectionTests(SimpleTestCase):
         result = reject_revision.__wrapped__(
             story_id=1,
             feedback="Additional sources are required.",
+            reviewed_by_user=MagicMock(is_authenticated=False),
             expected_revision_num=2,
         )
 
@@ -551,8 +559,9 @@ class StoryRejectionTests(SimpleTestCase):
             "Additional sources are required.",
         )
 
+        self.assertIsNone(self.revision.reviewed_by_user)
         self.revision.save.assert_called_once_with(
-            update_fields=["status", "reviewfeedback"]
+            update_fields=["status", "reviewfeedback", "reviewed_by_user"]
         )
 
         # Verify that the existing publication remains unchanged.
@@ -854,6 +863,7 @@ class ReviewFeedbackTests(SimpleTestCase):
             self.story
         )
 
+        reviewer = self.revision.reviewed_by_user = MagicMock()
         # Update the rejected revision's feedback.
         result = update_review_feedback.__wrapped__(
             story_id=1,
@@ -879,6 +889,7 @@ class ReviewFeedbackTests(SimpleTestCase):
         )
         self.assertEqual(self.revision.status, "Rejected")
 
+        self.assertIs(self.revision.reviewed_by_user, reviewer)
         self.revision.save.assert_called_once_with(
             update_fields=["reviewfeedback"]
         )

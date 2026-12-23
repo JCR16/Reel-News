@@ -80,10 +80,13 @@ class StoryCreationTests(SimpleTestCase):
         mock_revision.objects.create.return_value = self.revision
 
         # Create the first revision.
+        user = MagicMock(is_authenticated=True)
         result = create_story_revision.__wrapped__(
             self.story,
             headline="Initial headline",
             summary="Initial summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that revision numbering starts at 1.
@@ -93,6 +96,8 @@ class StoryCreationTests(SimpleTestCase):
             datecreated=self.now,
             headline="Initial headline",
             summary="Initial summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that the story now references its first revision.
@@ -140,6 +145,8 @@ class StoryCreationTests(SimpleTestCase):
                     datecreated=self.now,
                     headline="Updated headline",
                     summary="Updated summary.",
+                    created_by_user=None,
+                    generation_model=None,
                 )
 
                 self.assertEqual(
@@ -174,6 +181,7 @@ class StoryCreationTests(SimpleTestCase):
             self.story,
             headline="New headline",
             summary="New summary.",
+            created_by_user=MagicMock(is_authenticated=False),
         )
 
         # Verify that the new revision was created.
@@ -183,6 +191,8 @@ class StoryCreationTests(SimpleTestCase):
             datecreated=self.now,
             headline="New headline",
             summary="New summary.",
+            created_by_user=None,
+            generation_model=None,
         )
 
         # Only the current revision pointer should advance.
@@ -563,6 +573,7 @@ class StoryGenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Generated headline",
             "summary": "Generated neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Create the mock story and initial revision.
@@ -627,7 +638,8 @@ class StoryGenerationTests(SimpleTestCase):
     def test_generate_story(self):
         """Generate and save a new story"""
 
-        result = generate_and_save_story(self.articles)
+        user = MagicMock(is_authenticated=True)
+        result = generate_and_save_story(self.articles, created_by_user=user)
 
         # Verify that Gemini received only the source article texts.
         self.mock_generate.assert_called_once_with(
@@ -648,6 +660,8 @@ class StoryGenerationTests(SimpleTestCase):
             self.story,
             headline="Generated headline",
             summary="Generated neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that both articles were linked to the initial revision.
@@ -731,6 +745,8 @@ class StoryGenerationTests(SimpleTestCase):
             self.story,
             headline="Generated headline",
             summary="Generated neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         # No articles should be linked without a successful revision.
@@ -808,6 +824,8 @@ class StoryGenerationTests(SimpleTestCase):
                     self.story,
                     headline="Generated headline",
                     summary="Generated neutral summary.",
+                    created_by_user=None,
+                    generation_model="test-model",
                 ),
                 call.link_article(
                     self.story,
@@ -868,6 +886,7 @@ class RevisionGenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Updated headline",
             "summary": "Updated neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Create the story as it exists before Gemini generation.
@@ -957,7 +976,8 @@ class RevisionGenerationTests(SimpleTestCase):
     def test_generate_revision(self):
         """Generate a new revision of an existing story"""
 
-        result = generate_and_save_revision(1, self.articles)
+        user = MagicMock(is_authenticated=True)
+        result = generate_and_save_revision(1, self.articles, created_by_user=user)
 
         # Verify that the existing story and revision were retrieved.
         self.mock_story.objects.get.assert_called_once_with(
@@ -1005,6 +1025,8 @@ class RevisionGenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Updated headline",
             summary="Updated neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that both updated source articles were linked.
@@ -1058,6 +1080,8 @@ class RevisionGenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Updated headline",
             summary="Updated neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         self.assertIs(result, self.new_revision)
@@ -1336,6 +1360,8 @@ class RevisionGenerationTests(SimpleTestCase):
                     self.locked_story,
                     headline="Updated headline",
                     summary="Updated neutral summary.",
+                    created_by_user=None,
+                    generation_model="test-model",
                 ),
                 call.link_article(
                     self.locked_story,
@@ -1449,6 +1475,7 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Improved headline",
             "summary": "Improved neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Mock database models.
@@ -1534,7 +1561,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
     def test_regenerate_unpublished_story(self):
         """Regenerate a rejected unpublished story"""
 
-        result = regenerate_rejected_revision(1, 1)
+        user = MagicMock(is_authenticated=True)
+        result = regenerate_rejected_revision(1, 1, created_by_user=user)
 
         # Verify that the story was initially retrieved.
         self.mock_story.objects.get.assert_called_once_with(
@@ -1603,6 +1631,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Improved headline",
             summary="Improved neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that the original articles were linked to the new revision.
@@ -1675,6 +1705,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Improved headline",
             summary="Improved neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         # Verify that the rejected revision remains unchanged.

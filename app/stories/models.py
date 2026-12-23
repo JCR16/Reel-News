@@ -2,6 +2,7 @@
 # Reel News team: Maps the Reel News story, revision, source article, publisher, and tag schema.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django_countries import countries
@@ -77,6 +78,27 @@ class StoryRevision(models.Model):
     revisionnum = models.IntegerField(db_column="revisionNum")
     datecreated = models.DateTimeField(
         db_column="dateCreated",
+        blank=True,
+        null=True,
+    )
+    created_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        db_column="createdByUserID",
+        related_name="created_story_revisions",
+        blank=True,
+        null=True,
+    )
+    generation_model = models.TextField(
+        db_column="generationModel",
+        blank=True,
+        null=True,
+    )
+    reviewed_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        db_column="reviewedByUserID",
+        related_name="reviewed_story_revisions",
         blank=True,
         null=True,
     )

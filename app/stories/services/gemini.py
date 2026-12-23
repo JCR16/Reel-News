@@ -79,8 +79,9 @@ def generate_story(
     # Send the request to Gemini
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
+    generation_model = "gemini-3.5-flash-lite"
     response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
+        model=generation_model,
         contents=full_prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -92,4 +93,4 @@ def generate_story(
     if not isinstance(response.parsed, GeneratedStory):
         raise ValueError("Gemini returned an invalid story response.")
 
-    return response.parsed.model_dump()
+    return {**response.parsed.model_dump(), "generation_model": generation_model}

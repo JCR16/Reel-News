@@ -150,6 +150,82 @@ class CurrentRevisionStatusFilter(admin.SimpleListFilter):
             revisions__status=self.value(),
         )
 
+class RevisionAttributionFilter(admin.SimpleListFilter):
+    """Limit both sidebar choices and matches to the relevant revision."""
+
+    revision_number = F("storyid__currentrevisionnum")
+
+    def lookups(self, request, model_admin):
+        stories = model_admin.get_queryset(request)
+        revisions = StoryRevision.objects.using(stories.db).filter(
+            storyid_id__in=stories.values("pk"),
+            revisionnum=self.revision_number,
+        )
+        if self.field == "generation_model":
+            models = revisions.exclude(generation_model__isnull=True).exclude(
+                generation_model=""
+            ).order_by("generation_model").values_list("generation_model", flat=True).distinct()
+            # Keep real identifiers separate from the missing-value option.
+            choices = [(f"model:{model}", model) for model in models]
+        else:
+            username = f"{self.field}__username"
+            users = revisions.filter(**{f"{self.field}__isnull": False}).order_by(
+                username
+            ).values_list(f"{self.field}_id", username).distinct()
+            choices = [(str(pk), name) for pk, name in users]
+
+        choices.append(("unknown", "Unknown"))
+        if self.field == "reviewed_by_user":
+            choices.append(("not_reviewed", "Not reviewed"))
+        return choices
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+
+        revisions = StoryRevision.objects.filter(revisionnum=self.revision_number)
+        if value == "unknown":
+            # Excluding known rows also covers stories missing the revision itself.
+            known = Q(**{f"{self.field}__isnull": False})
+            if self.field == "generation_model":
+                known &= ~Q(generation_model="")
+            elif self.field == "reviewed_by_user":
+                known |= Q(status="Draft")
+            return queryset.exclude(pk__in=revisions.filter(known).values("storyid_id"))
+
+        if self.field == "reviewed_by_user" and value == "not_reviewed":
+            matches = revisions.filter(status="Draft", reviewed_by_user__isnull=True)
+        elif self.field == "generation_model":
+            matches = revisions.filter(generation_model=value.removeprefix("model:"))
+        else:
+            try:
+                user_id = int(value)
+            except ValueError:
+                return queryset.none()
+            matches = revisions.filter(**{f"{self.field}_id": user_id})
+        return queryset.filter(pk__in=matches.values("storyid_id"))
+
+
+class StoryCreatorFilter(RevisionAttributionFilter):
+    title = "story creator"
+    parameter_name = "story_creator"
+    field = "created_by_user"
+    revision_number = 1
+
+
+class CurrentRevisionGenerationModelFilter(RevisionAttributionFilter):
+    title = "current revision generation model"
+    parameter_name = "current_revision_generation_model"
+    field = "generation_model"
+
+
+class CurrentRevisionReviewerFilter(RevisionAttributionFilter):
+    title = "current revision reviewer"
+    parameter_name = "current_revision_reviewer"
+    field = "reviewed_by_user"
+
+
 class PublicationStateFilter(admin.SimpleListFilter):
     """
     Filter stories based on whether they have a published revision.
@@ -250,6 +326,9 @@ class StoryAdmin(admin.ModelAdmin):
         CurrentRevisionStatusFilter,
         PublicationStateFilter,
         StoryTagFilter,
+        StoryCreatorFilter,
+        CurrentRevisionGenerationModelFilter,
+        CurrentRevisionReviewerFilter,
         "status",
         "datecreated",
     )
@@ -263,12 +342,15 @@ class StoryAdmin(admin.ModelAdmin):
         "status",
         "currentrevisionnum",
         "publishedrevisionnum",
+        "story_creator",
         "datecreated",
         "datemodified",
+        "current_revision_metadata",
         "current_headline",
         "current_summary",
         "current_sources",
         "current_review_feedback",
+        "published_revision_metadata",
         "published_headline",
         "published_summary",
         "published_sources",
@@ -281,6 +363,7 @@ class StoryAdmin(admin.ModelAdmin):
                 "fields": [
                     "status",
                     "imageurl",
+                    "story_creator",
                     "datecreated",
                     "datemodified",
                 ],
@@ -305,6 +388,7 @@ class StoryAdmin(admin.ModelAdmin):
                     "current_summary",
                     "current_sources",
                     "review_feedback",
+                    "current_revision_metadata",
                 ],
             },
         ),
@@ -317,6 +401,7 @@ class StoryAdmin(admin.ModelAdmin):
                     "published_headline",
                     "published_summary",
                     "published_sources",
+                    "published_revision_metadata",
                 ],
             },
         ),
@@ -485,7 +570,9 @@ class StoryAdmin(admin.ModelAdmin):
                     # Gemini generates the headline and summary.
                     # Our service saves the story, revision,
                     # articles, and relationships to PostgreSQL.
-                    story = generate_and_save_story(articles)
+                    story = generate_and_save_story(
+                        articles, created_by_user=request.user
+                    )
 
                 except Exception:
                     # Log the full error for debugging without
@@ -550,6 +637,57 @@ class StoryAdmin(admin.ModelAdmin):
 
         return revision.status if revision else "No revision available"
 
+    def _display_revision(self, obj, number):
+        if not obj.pk or not number:
+            return None
+
+        # Share one lookup across the change form's read-only fields.
+        if not hasattr(obj, "_admin_display_revisions"):
+            numbers = {1, obj.currentrevisionnum, obj.publishedrevisionnum} - {None}
+            revisions = obj.revisions.filter(revisionnum__in=numbers).select_related(
+                "created_by_user", "reviewed_by_user"
+            )
+            obj._admin_display_revisions = {r.revisionnum: r for r in revisions}
+        return obj._admin_display_revisions.get(number)
+
+    @staticmethod
+    def _creator(revision):
+        if revision and revision.created_by_user:
+            return revision.created_by_user.username
+        return "Unknown"
+
+    @staticmethod
+    def _reviewer(revision):
+        if revision and revision.reviewed_by_user:
+            return revision.reviewed_by_user.username
+        if revision and revision.status == "Draft":
+            return "Not reviewed"
+        return "Unknown"
+
+    @admin.display(description="Story creator")
+    def story_creator(self, obj):
+        return self._creator(self._display_revision(obj, 1))
+
+    def _revision_metadata(self, revision):
+        model = revision.generation_model if revision else None
+        return format_html(
+            "<details><summary>Revision metadata</summary>"
+            "<dl><dt>Created by</dt><dd>{}</dd>"
+            "<dt>Generation model</dt><dd>{}</dd>"
+            "<dt>Reviewed by</dt><dd>{}</dd></dl></details>",
+            self._creator(revision),
+            model or "Unknown",
+            self._reviewer(revision),
+        )
+
+    @admin.display(description="Attribution")
+    def current_revision_metadata(self, obj):
+        return self._revision_metadata(self._display_revision(obj, obj.currentrevisionnum))
+
+    @admin.display(description="Attribution")
+    def published_revision_metadata(self, obj):
+        return self._revision_metadata(self._display_revision(obj, obj.publishedrevisionnum))
+
     @admin.display(description="Current Headline")
     def current_headline(self, obj):
         """
@@ -573,9 +711,7 @@ class StoryAdmin(admin.ModelAdmin):
         if not obj.pk or not obj.currentrevisionnum:
             return "No revision available"
 
-        revision = obj.revisions.filter(
-            revisionnum=obj.currentrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.currentrevisionnum)
 
         return revision.summary if revision else "No revision available"
 
@@ -758,6 +894,7 @@ class StoryAdmin(admin.ModelAdmin):
                     revision = generate_and_save_revision(
                         story_id,
                         articles,
+                        created_by_user=request.user,
                     )
 
                 except Exception:
@@ -829,6 +966,9 @@ class StoryAdmin(admin.ModelAdmin):
         revisions = list(
             StoryRevision.objects.filter(
                 storyid=story
+            ).select_related(
+                "created_by_user",
+                "reviewed_by_user",
             ).order_by("-revisionnum")
         )
 
@@ -893,6 +1033,7 @@ class StoryAdmin(admin.ModelAdmin):
                 approve_revision(
                     story.pk,
                     expected_revision_num=story.currentrevisionnum,
+                    reviewed_by_user=request.user,
                 )
 
                 approved += 1
@@ -1098,6 +1239,7 @@ class StoryAdmin(admin.ModelAdmin):
             revision = approve_revision(
                 story_id,
                 expected_revision_num=expected_revision_num,
+                reviewed_by_user=request.user,
             )
 
         except Story.DoesNotExist:
@@ -1218,6 +1360,7 @@ class StoryAdmin(admin.ModelAdmin):
                     revision = reject_revision(
                         story_id,
                         feedback=form.cleaned_data["feedback"],
+                        reviewed_by_user=request.user,
                         expected_revision_num=form.cleaned_data[
                             "expected_revision_num"
                         ],
@@ -1336,6 +1479,7 @@ class StoryAdmin(admin.ModelAdmin):
             # original articles, headline, summary, and feedback.
             revision = regenerate_rejected_revision(
                 story_id,
+                created_by_user=request.user,
                 expected_revision_num=expected_revision_num,
             )
 
@@ -1379,9 +1523,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No revision available"
 
         # Retrieve the current revision.
-        revision = obj.revisions.filter(
-            revisionnum=obj.currentrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.currentrevisionnum)
 
         # Display the feedback if it exists.
         if revision and revision.reviewfeedback:
@@ -1497,9 +1639,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No published revision available"
 
         # Retrieve the revision currently visible to readers.
-        revision = obj.revisions.filter(
-            revisionnum=obj.publishedrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.publishedrevisionnum)
 
         return revision.headline if revision else "No published revision available"
 
@@ -1516,9 +1656,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No published revision available"
 
         # Retrieve the revision currently visible to readers.
-        revision = obj.revisions.filter(
-            revisionnum=obj.publishedrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.publishedrevisionnum)
 
         return revision.summary if revision else "No published revision available"
 

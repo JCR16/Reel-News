@@ -6,6 +6,20 @@ Reel News team: Adds contextual editorial controls to the story editing screen.
 Integration: Extends Django's admin templates (BSD-3-Clause), https://github.com/django/django/tree/main/django/contrib/admin/templates/admin
 {% endcomment %}
 
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        /* Django's .collapse summary rule also reaches nested disclosures. */
+        .field-published_revision_metadata .readonly details > summary {
+            background: none;
+            border: 0;
+            padding: 0;
+            color: inherit;
+            font: inherit;
+        }
+    </style>
+{% endblock %}
+
 {% block object-tools-items %}
 
     {% if original %}

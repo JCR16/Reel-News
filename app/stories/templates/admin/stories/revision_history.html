@@ -40,6 +40,27 @@ Integration: Extends Django's admin templates (BSD-3-Clause), https://github.com
         </p>
 
         <p>
+            <strong>Created by:</strong>
+            {{ revision.created_by_user.username|default:"Unknown" }}
+        </p>
+
+        <p>
+            <strong>Generation model:</strong>
+            {{ revision.generation_model|default_if_none:"Unknown" }}
+        </p>
+
+        <p>
+            <strong>Reviewed by:</strong>
+            {% if revision.reviewed_by_user %}
+                {{ revision.reviewed_by_user.username }}
+            {% elif revision.status == "Draft" %}
+                Not reviewed
+            {% else %}
+                Unknown
+            {% endif %}
+        </p>
+
+        <p>
             <strong>Headline:</strong>
             {{ revision.headline }}
         </p>
