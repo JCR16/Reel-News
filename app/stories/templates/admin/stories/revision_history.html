@@ -97,6 +97,7 @@ Integration: Extends Django's admin templates (BSD-3-Clause), https://github.com
                     {% else %}
                         Unknown Publisher
                     {% endif %}
+                    {% include "admin/stories/_manage_article.html" with article=article only %}
                 </li>
             {% empty %}
                 <li>No source articles found.</li>

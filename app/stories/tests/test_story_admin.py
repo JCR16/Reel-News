@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 from django.contrib.admin import AdminSite, ModelAdmin
 from django.test import SimpleTestCase, RequestFactory
+from django.urls import reverse
 
 from stories.admin import ArticleAdmin, StoryAdmin
 from stories.models import Article, Story
@@ -484,10 +485,33 @@ class ChangeStoryAttributionTests(SimpleTestCase):
             self.assertIn(field, self.admin.readonly_fields)
 
 
+class StorySourceButtonTests(SimpleTestCase):
+    @patch("stories.admin.RevisionArticle.objects.filter")
+    def test_each_source_opens_its_article_in_a_new_tab(self, links):
+        admin = StoryAdmin(Story, AdminSite())
+        story = Story(pk=1, currentrevisionnum=3, publishedrevisionnum=2)
+        articles = [
+            Article(pk=pk, title=f"News & updates {pk}", link=f"https://example.com/{pk}")
+            for pk in (12, 34)
+        ]
+        links.return_value.select_related.return_value = [
+            SimpleNamespace(articleid=article) for article in articles
+        ]
+        for display, number in ((admin.current_sources, 3), (admin.published_sources, 2)):
+            html = display(story)
+            links.assert_called_with(storyid=story, revisionnum=number)
+            self.assertEqual(html.count(">Manage article</a>"), 2)
+            for article in articles:
+                url = reverse("admin:stories_article_change", args=[article.pk])
+                self.assertIn(f'href="{article.link}"', html)
+                self.assertIn(f'href="{url}" target="_blank" rel="noopener noreferrer"', " ".join(html.split()))
+                self.assertIn(f"Manage article: News &amp; updates {article.pk}", html)
+
+
 class RevisionHistoryTests(SimpleTestCase):
     @patch("stories.admin.RevisionArticle.objects.filter")
     @patch("stories.admin.StoryRevision.objects.filter")
-    def render_history(self, revision, revisions, links):
+    def render_history(self, revision, revisions, links, *, sources=()):
         site = AdminSite()
         site.each_context = MagicMock(return_value={})
         admin = StoryAdmin(Story, site)
@@ -495,7 +519,10 @@ class RevisionHistoryTests(SimpleTestCase):
         admin.get_object = MagicMock(return_value=story)
         admin.has_view_or_change_permission = MagicMock(return_value=True)
         revisions.return_value.select_related.return_value.order_by.return_value = [revision]
-        links.return_value.select_related.return_value = []
+        links.return_value.select_related.return_value = [
+            SimpleNamespace(revisionnum=revision.revisionnum, articleid=article)
+            for article in sources
+        ]
 
         response = admin.revision_history_view(RequestFactory().get("/"), 1)
         revisions.return_value.select_related.assert_called_once_with(
@@ -505,6 +532,14 @@ class RevisionHistoryTests(SimpleTestCase):
             "-revisionnum"
         )
         return response
+
+    def test_history_source_has_article_management_link(self):
+        response = self.render_history(
+            SimpleNamespace(revisionnum=1, status="Published"),
+            sources=[Article(pk=42, title="News", link="https://example.com/news")],
+        )
+        self.assertContains(response, reverse("admin:stories_article_change", args=[42]))
+        self.assertContains(response, "Manage article</a>")
 
     def test_saved_attribution(self):
         response = self.render_history(SimpleNamespace(
