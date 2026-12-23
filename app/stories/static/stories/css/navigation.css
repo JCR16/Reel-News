@@ -129,6 +129,7 @@ body.auth-page {
 }
 
 .navigation-pill-item {
+  --navigation-highlight: rgba(255, 255, 255, 0.14);
   position: relative;
   isolation: isolate;
   display: flex;
@@ -172,15 +173,19 @@ body.auth-page {
   content: "";
 }
 
-.navigation-pill-item:is(:focus-visible, [aria-expanded="true"])::before,
+.navigation-pill-item:is(:focus-visible, :active:not(:disabled), [aria-expanded="true"])::before,
 body:has(#saved-account-prompt:popover-open) .navigation-pill-item[popovertarget="saved-account-prompt"]::before {
-  background-color: var(--bottom-controls-color);
+  background-color: var(--navigation-highlight);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .navigation-pill-item:hover::before {
-    background-color: var(--bottom-controls-color);
+    background-color: var(--navigation-highlight);
   }
+}
+
+.navigation-pill-item:active:not(:disabled) {
+  --navigation-highlight: rgba(255, 255, 255, 0.3);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -194,7 +199,8 @@ body:has(#saved-account-prompt:popover-open) .navigation-pill-item[popovertarget
 }
 
 .navigation-pill-item:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid white;
+  outline-offset: -2px;
 }
 
 .navigation-pill svg {

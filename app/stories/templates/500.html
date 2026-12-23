@@ -1,0 +1,20 @@
+{% extends "stories/error_base.html" %}
+{% block title %}500 · Something went wrong{% endblock %}
+{% block icon %}
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 2 22 22M7 3h13q2 0 2 2v3q0 2-2 2h-6M10 10H4q-2 0-2-2V4M14 14H4q-2 0-2 2v3q0 2 2 2h15M18 14h2q2 0 2 2v1M6 17.5h.1"/>
+    </svg>
+{% endblock %}
+{% block code %}500{% endblock %}
+{% block heading %}Something went wrong{% endblock %}
+{% block description %}We encountered an unexpected error. Please try again in a moment.{% endblock %}
+{% block actions %}
+    {# An empty link navigates to the current URL via GET even after a failed POST. #}
+    <a class="primary" href="">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10a8 8 0 0 1 14-3l2 2M20 4v5h-5M20 14a8 8 0 0 1-14 3l-2-2M4 20v-5h5"/>
+        </svg>
+        Try Again
+    </a>
+    <a href="/">Back to Feed</a>
+{% endblock %}

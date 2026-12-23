@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{% block title %}Error{% endblock %} | Reel News</title>
+    {% block assets %}{% endblock %}
+    {# Keep the server error page usable without static storage or external resources. #}
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #111625;
+            color: #fafafa;
+            font: 1rem/1.5 Inter, system-ui, "Segoe UI", sans-serif;
+            color-scheme: dark;
+        }
+        main {
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 1rem 1rem var(--navigation-clearance, 1rem);
+        }
+        .error-panel {
+            width: min(100%, 26rem);
+            padding: 2rem clamp(1rem, 5vw, 2rem);
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+        .error-panel svg {
+            width: 1.15em;
+            height: 1.15em;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .error-code {
+            color: #8caec6;
+            font-size: 2.5rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+        .error-code svg {
+            display: block;
+            width: 2.25rem;
+            height: 2.25rem;
+            margin: 0 auto .75rem;
+        }
+        .error-panel h1 { margin: .75rem 0; font-size: 1.55rem; line-height: 1.2; }
+        .error-panel p { margin: 0 auto 1rem; max-width: 40ch; text-wrap: balance; }
+        .error-panel p, .error-panel a { color: #aec4d6; font-size: .9rem; }
+        .error-panel small { display: block; margin-top: .875rem; color: #aec4d6; }
+        .error-actions { display: grid; justify-items: center; gap: .75rem; }
+        .error-actions a { text-decoration: none; }
+        .error-actions a:hover { text-decoration: underline; }
+        .error-actions .primary {
+            display: inline-flex;
+            align-items: center;
+            gap: .5rem;
+            min-height: 44px;
+            padding: .65rem 1rem;
+            border-radius: .875rem;
+            background: #25455e;
+            color: white;
+            font-weight: 500;
+        }
+        .error-actions .primary:hover { background: #315975; text-decoration: none; }
+        .error-actions a:focus-visible { outline: 2px solid #8caec6; outline-offset: 4px; }
+    </style>
+</head>
+<body>
+    <main>
+        <section class="error-panel" aria-labelledby="error-heading">
+            <div class="error-code">
+                {% block icon %}{% endblock %}
+                {% block code %}{% endblock %}
+            </div>
+            <h1 id="error-heading">{% block heading %}{% endblock %}</h1>
+            <p>{% block description %}{% endblock %}</p>
+            <div class="error-actions">{% block actions %}{% endblock %}</div>
+            {% block footer %}{% endblock %}
+        </section>
+    </main>
+    {% block navigation %}{% endblock %}
+</body>
+</html>

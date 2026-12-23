@@ -1,0 +1,13 @@
+{% extends "stories/story_unavailable.html" %}
+{% block title %}404 · Version unavailable{% endblock %}
+{% block icon %}
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 4v5h5M3.5 9a9 9 0 1 1 0 6M12 7v5l3 3"/>
+    </svg>
+{% endblock %}
+{% block heading %}Version unavailable{% endblock %}
+{% block description %}This version of the story could not be found. You can still explore its latest published version.{% endblock %}
+{% block actions %}
+    <a class="primary" href="{% url 'story_detail' story_id %}">View Latest Version</a>
+    <a href="{% url 'story_history' story_id %}">View Story History</a>
+{% endblock %}
