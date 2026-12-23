@@ -1,0 +1,16 @@
+/* Select2 attaches the open dropdown to the document body. */
+.select2-dropdown.publisher-country-dropdown {
+    background: var(--body-bg);
+    color: var(--body-fg);
+    border-color: var(--border-color);
+}
+
+.publisher-country-dropdown .select2-search__field:focus {
+    border-color: var(--body-quiet-color);
+}
+
+.publisher-country-dropdown .select2-results__option[aria-selected]:hover,
+.publisher-country-dropdown .select2-results__option--highlighted[aria-selected] {
+    background: var(--link-fg);
+    color: var(--body-bg);
+}

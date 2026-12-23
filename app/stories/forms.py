@@ -2,8 +2,69 @@
 # Reel News team: Defines editorial forms for source articles, story generation, revisions, and tags.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+import re
+from urllib.parse import urlsplit
+
 from django import forms
+from django.conf import settings
+from django.urls import reverse
+from django.utils.html import format_html
 from stories.models import Publisher, Story, Tag
+
+
+def _normalize_publisher_name(name):
+    normalized = name.casefold()
+    normalized = re.sub(r"^[\W_]*the(?=$|[\W_])", "", normalized)
+    return "".join(character for character in normalized if character.isalnum())
+
+
+def _normalize_publisher_hostname(landingpage):
+    landingpage = (landingpage or "").strip()
+    if not landingpage:
+        return ""
+
+    url = landingpage
+    if not url.startswith("//") and "://" not in url:
+        url = f"//{url}"
+
+    try:
+        hostname = urlsplit(url).hostname or ""
+    except ValueError:
+        return ""
+
+    hostname = hostname.casefold().rstrip(".")
+    if hostname.startswith("www."):
+        hostname = hostname[4:]
+    return hostname
+
+
+def _find_duplicate_publisher(field_name, value, exclude_pk):
+    if field_name == "name":
+        normalized_value = _normalize_publisher_name(value or "")
+        normalize = _normalize_publisher_name
+    else:
+        normalized_value = _normalize_publisher_hostname(value)
+        normalize = _normalize_publisher_hostname
+
+    if not normalized_value:
+        return None
+
+    for publisher in Publisher.objects.all():
+        if exclude_pk is not None and publisher.pk == exclude_pk:
+            continue
+        existing_value = getattr(publisher, field_name)
+        if existing_value and normalize(existing_value) == normalized_value:
+            return publisher
+    return None
+
+
+def _publisher_change_link(publisher):
+    return format_html(
+        '<a href="{}" target="_blank" rel="noopener noreferrer">'
+        "View duplicate publisher</a>",
+        reverse("admin:stories_publisher_change", args=(publisher.pk,)),
+    )
+
 
 class ArticleInputForm(forms.Form):
     """
@@ -89,15 +150,62 @@ class RevisionRejectionForm(forms.Form):
 class PublisherAdminForm(forms.ModelForm):
     class Meta:
         model = Publisher
-        fields = "__all__"
+        exclude = ("location",)
+        labels = {"region": "State / Province / Region"}
+
+    class Media:
+        suffix = "" if settings.DEBUG else ".min"
+        css = {
+            "all": (
+                "admin/css/vendor/select2/select2.min.css",
+                "admin/css/autocomplete.css",
+                "stories/css/publisher-country.css",
+            ),
+        }
+        js = (
+            f"admin/js/vendor/jquery/jquery{suffix}.js",
+            "admin/js/vendor/select2/select2.full.min.js",
+            "admin/js/jquery.init.js",
+            "stories/js/publisher-country.js",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].required = True
 
     def clean_name(self):
         name = self.cleaned_data["name"]
-        if name and Publisher.objects.filter(name__iexact=name).exclude(
-            pk=self.instance.pk
-        ).exists():
-            raise forms.ValidationError("A publisher with this name already exists.")
+        duplicate = _find_duplicate_publisher(
+            "name",
+            name,
+            self.instance.pk,
+        )
+        if duplicate:
+            raise forms.ValidationError(
+                format_html(
+                    'A publisher named "{}" already exists. {}',
+                    duplicate.name,
+                    _publisher_change_link(duplicate),
+                )
+            )
         return name
+
+    def clean_landingpage(self):
+        landingpage = self.cleaned_data["landingpage"]
+        duplicate = _find_duplicate_publisher(
+            "landingpage",
+            landingpage,
+            self.instance.pk,
+        )
+        if duplicate:
+            raise forms.ValidationError(
+                format_html(
+                    'This domain is already associated with "{}". {}',
+                    duplicate.name,
+                    _publisher_change_link(duplicate),
+                )
+            )
+        return landingpage
 
 
 class TagAdminForm(forms.ModelForm):

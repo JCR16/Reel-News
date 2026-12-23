@@ -140,6 +140,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
 LANGUAGE_CODE = 'en-us'
+COUNTRIES_OVERRIDE = {"US": "United States"}
 
 TIME_ZONE = 'UTC'
 
