@@ -2,6 +2,8 @@
 # Reel News team: Implements editorial admin screens and actions for story creation, revision, review, archiving, and deletion.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+from time import monotonic
+
 from django.contrib import admin, messages
 from django.contrib.admin.actions import delete_selected
 from django.contrib.admin import helpers
@@ -12,7 +14,8 @@ from django.urls import path, reverse
 from django.utils.html import format_html_join, format_html
 from django.utils.safestring import mark_safe
 from django.http import Http404, HttpResponseNotAllowed, JsonResponse
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import URLValidator
 
 from django.db import transaction
 from django.db.models import F, Q
@@ -24,6 +27,11 @@ from .services.story_archiving import (
 )
 
 from .services.article_manager import find_existing_article
+from .services.publisher_logo import (
+    TOTAL_SECONDS as LOGO_LOOKUP_SECONDS,
+    LogoIssue,
+    discover_publisher_logo_result,
+)
 
 from .services.story_manager import (
     generate_and_save_story,
@@ -70,7 +78,23 @@ class TagAdmin(admin.ModelAdmin):
     # Sort tags alphabetically.
     ordering = ("name",)
 
-# Register models that use a single-column primary key.
+class PublisherLogoFilter(admin.SimpleListFilter):
+    title = "Logo"
+    parameter_name = "logo"
+    has_logo = Q(logourl__regex=r"\S")
+
+    def lookups(self, request, model_admin):
+        return [("present", "Has logo"), ("missing", "Missing logo")]
+
+    def queryset(self, request, queryset):
+        if self.value() == "present":
+            return queryset.filter(self.has_logo)
+        if self.value() == "missing":
+            return queryset.exclude(self.has_logo)
+        return queryset
+
+
+
 @admin.register(Publisher)
 class PublisherAdmin(admin.ModelAdmin):
     """
@@ -79,13 +103,104 @@ class PublisherAdmin(admin.ModelAdmin):
     form = PublisherAdminForm
 
     # Display these columns in the publisher list.
-    list_display = ("publisherid", "name", "biascategory", "formatted_location")
+    list_display = ("publisherid", "name", "biascategory", "formatted_location", "has_logo")
 
     # Allow administrators to search publishers by name.
     search_fields = ("name",)
 
-    # Add a sidebar filter for political bias category.
-    list_filter = ("biascategory",)
+    list_filter = ("biascategory", PublisherLogoFilter)
+
+    @admin.display(boolean=True, description="Has logo")
+    def has_logo(self, obj):
+        return bool((obj.logourl or "").strip())
+
+    actions = ("discover_missing_logos",)
+    logo_batch_size = 3
+    logo_budget_seconds = 18
+
+    @admin.action(permissions=["change"], description="Discover missing logos")
+    def discover_missing_logos(self, request, queryset):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+
+        deadline = monotonic() + self.logo_budget_seconds
+        skipped = queryset.filter(PublisherLogoFilter.has_logo).count()
+        discovered = failed = deferred = 0
+        validate_url = URLValidator(schemes=["http", "https"])
+        details = {}
+
+        def report(outcome, reason, publisher):
+            name = (publisher.name or "").strip() or f"Publisher #{publisher.pk}"
+            details.setdefault((outcome, reason), []).append(name)
+
+        # Only load full records for the batch. Finish reading names before any
+        # network calls so no database cursor stays open during discovery.
+        missing = queryset.exclude(PublisherLogoFilter.has_logo).order_by("pk")
+        eligible = missing.filter(landingpage__regex=r"\S")
+        for publisher in missing.exclude(landingpage__regex=r"\S").only("name"):
+            skipped += 1
+            report("Skipped", LogoIssue.MISSING, publisher)
+        for publisher in eligible.only("name")[self.logo_batch_size:]:
+            deferred += 1
+            report("Deferred", "Batch limit reached", publisher)
+
+        for publisher in eligible[:self.logo_batch_size]:
+            if not self.has_change_permission(request, publisher):
+                skipped += 1
+                continue
+            if monotonic() + LOGO_LOOKUP_SECONDS > deadline:
+                deferred += 1
+                report("Deferred", "Request time limit", publisher)
+                continue
+
+            page = publisher.landingpage.strip()
+            try:
+                validate_url(page)
+            except ValidationError:
+                failed += 1
+                report("Failed", LogoIssue.INVALID, publisher)
+                continue
+
+            try:
+                result = discover_publisher_logo_result(page)
+                if result.issue == LogoIssue.BUSY:
+                    deferred += 1
+                    report("Deferred", LogoIssue.BUSY, publisher)
+                    continue
+                if not result.url:
+                    failed += 1
+                    report("Failed", result.issue or LogoIssue.NO_ICON, publisher)
+                    continue
+                validate_url(result.url)
+                # Compare and update in one statement after the network call. Never
+                # save a stale model instance over another editor's changes.
+                updated = queryset.filter(
+                    pk=publisher.pk,
+                    landingpage=publisher.landingpage,
+                    logourl=publisher.logourl,
+                ).update(logourl=result.url)
+            except ValidationError:
+                failed += 1
+                report("Failed", LogoIssue.NO_ICON, publisher)
+            except Exception:
+                logger.warning("Logo discovery failed for publisher %s.", publisher.pk)
+                failed += 1
+                report("Failed", LogoIssue.FAILED, publisher)
+            else:
+                if updated:
+                    discovered += 1
+                else:
+                    skipped += 1
+
+        for (outcome, reason), names in details.items():
+            self.message_user(request, f"{outcome} ? {reason}: {', '.join(names)}", messages.WARNING)
+        self.message_user(
+            request,
+            f"Logos: {discovered} discovered, {skipped} skipped, {failed} failed, "
+            f"{deferred} deferred.",
+            level=messages.WARNING if failed or deferred else messages.INFO,
+        )
+
 
 class ArticleUserFilter(admin.SimpleListFilter):
     def lookups(self, request, model_admin):
