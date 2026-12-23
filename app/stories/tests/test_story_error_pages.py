@@ -1,11 +1,15 @@
-"""Public story recovery pages against disposable, unmanaged story tables."""
+"""Public story responses against disposable, unmanaged story tables."""
+from struct import unpack
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.staticfiles import finders
 from django.db import connections, router
 from django.db.utils import ConnectionHandler
+from django.templatetags.static import static
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
+from django.utils.html import escape
 
 from stories.models import Article, Publisher, RevisionArticle, Story, StoryRevision, StoryTag, Tag
 
@@ -14,7 +18,7 @@ from stories.models import Article, Publisher, RevisionArticle, Story, StoryRevi
     DEBUG=False,
     STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
 )
-class StoryErrorPageTests(SimpleTestCase):
+class PublicStoryTestCase(SimpleTestCase):
     def setUp(self):
         alias = "story_error_tests"
         db = ConnectionHandler({
@@ -32,6 +36,8 @@ class StoryErrorPageTests(SimpleTestCase):
         self.stories = Story.objects.using(alias)
         self.revisions = StoryRevision.objects.using(alias)
 
+
+class StoryErrorPageTests(PublicStoryTestCase):
     def unavailable(self, url):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
@@ -41,6 +47,8 @@ class StoryErrorPageTests(SimpleTestCase):
         self.assertIn('class="navigation-pill"', html)
         self.assertIn("stories/js/navigation.js", html)
         self.assertNotIn("Private headline", html)
+        self.assertNotIn('property="og:', html)
+        self.assertNotIn('name="twitter:', html)
         return html
 
     def test_inaccessible_stories_are_indistinguishable_from_missing(self):
@@ -92,3 +100,84 @@ class StoryErrorPageTests(SimpleTestCase):
     def test_unmatched_story_path_keeps_generic_page(self):
         response = self.client.get("/stories/not-an-id/")
         self.assertContains(response, "Page not found", status_code=404)
+
+
+@override_settings(ALLOWED_HOSTS=["news.example.com", "localhost"])
+class SharePreviewTests(PublicStoryTestCase):
+    fallback = "stories/images/reel-news-preview.png"
+    origin = "https://news.example.com"
+    image = "https://images.example.com/story.jpg?w=1200&h=630"
+
+    def setUp(self):
+        super().setUp()
+        self.stories.create(pk=7, status="Published", imageurl=self.image,
+                            publishedrevisionnum=2, currentrevisionnum=4)
+        for number, status, headline, summary in (
+            (1, "Published", "Earlier story", "Original summary"),
+            (2, "Published", 'News "today" & <tomorrow>', "Today's\n  news & more"),
+            (3, "Rejected", "Private rejection", "Private notes"),
+            (4, "Draft", "Private draft", "Private changes"),
+        ):
+            self.revisions.create(storyid_id=7, revisionnum=number, status=status,
+                                  headline=headline, summary=summary)
+
+    def preview(self, path, share_path=None):
+        response = self.client.get(path + "?from=saved&utm_source=test",
+                                   HTTP_HOST="news.example.com", HTTP_X_FORWARDED_PROTO="https")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertNotIn("Private", html)
+        self.assertIn(f'data-share-url="{share_path or path}"', html)
+        return html.split("</head>")[0]
+
+    def assert_card(self, head, url, kind, title, description, image):
+        self.assertIn(f'<link rel="canonical" href="{url}">', head)
+        self.assertIn(f'property="og:url" content="{url}"', head)
+        self.assertIn(f'property="og:type" content="{kind}"', head)
+        self.assertIn('property="og:site_name" content="Reel News"', head)
+        self.assertIn('name="twitter:card" content="summary_large_image"', head)
+        for field, value in (("title", title), ("description", description), ("image", image)):
+            for prefix in ('property="og', 'name="twitter'):
+                self.assertIn(f'{prefix}:{field}" content="{escape(value)}"', head)
+        self.assertNotIn("article:published_time", head)
+        self.assertNotIn("article:modified_time", head)
+
+    def test_current_story_and_explicit_current_revision_share_clean_url(self):
+        latest = reverse("story_detail", args=[7])
+        for path in (latest, reverse("story_revision", args=[7, 2])):
+            with self.subTest(path=path):
+                head = self.preview(path, latest)
+                self.assert_card(head, self.origin + latest, "article", 'News "today" & <tomorrow>',
+                                 "Today's news & more", self.image)
+
+    def test_archived_historical_revision_uses_its_own_content_and_url(self):
+        self.stories.update(status="Archived")
+        path = reverse("story_revision", args=[7, 1])
+        self.assert_card(self.preview(path), self.origin + path, "article", "Earlier story",
+                         "Original summary", self.image)
+
+    def test_long_preview_summary_is_shortened(self):
+        summary = "A long public summary. " * 20
+        self.revisions.filter(revisionnum=2).update(summary=summary)
+        head = self.preview(reverse("story_detail", args=[7]))
+        self.assertIn(f'property="og:description" content="{summary[:199]}…"', head)
+
+    def test_missing_and_unusable_images_use_static_fallback(self):
+        for image in (None, "", "not a URL", "javascript:alert(1)", "https://127.0.0.1/a",
+                      "https://[::1]/a", "https://user:pass@example.com/a", "http://example.com/a"):
+            with self.subTest(image=image):
+                self.stories.update(imageurl=image)
+                head = self.preview(reverse("story_detail", args=[7]))
+                self.assertIn(f'property="og:image" content="{self.origin}{static(self.fallback)}"', head)
+
+    def test_generic_feed_uses_local_origin_and_real_png(self):
+        with open(finders.find(self.fallback), "rb") as image:
+            self.assertEqual(image.read(8), b"\x89PNG\r\n\x1a\n")
+            image.seek(16)
+            self.assertEqual(unpack(">II", image.read(8)), (1200, 630))
+        response = self.client.get("/?from=story", HTTP_HOST="localhost:8000")
+        self.assertEqual(response.status_code, 200)
+        head = response.content.decode().split("</head>")[0]
+        self.assert_card(head, "http://localhost:8000/", "website", "Reel News",
+                         "Explore the latest stories, their sources, and published updates on Reel News.",
+                         "http://localhost:8000" + static(self.fallback))

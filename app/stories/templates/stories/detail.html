@@ -3,7 +3,7 @@ Source Attribution
 Reel News team: Renders the story summary, revision information, and grouped sources.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 Unverified provenance: inline SVG artwork. See the comments at the icons.
-{% endcomment %}{% load static source_cards %}
+{% endcomment %}{% load static source_cards share_preview %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +12,14 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <!-- Change back if doesn't work -->
     <meta name="theme-color" content="#0f1528">
     <title>{{ revision.headline }} | Reel News</title>
+    {% if is_historical %}
+        {% url "story_revision" story.storyid revision.revisionnum as share_url %}
+    {% else %}
+        {% url "story_detail" story.storyid as share_url %}
+    {% endif %}
+    {% if request and revision and share_url %}
+        {% share_preview request share_url revision story.imageurl %}
+    {% endif %}
 
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
@@ -135,11 +143,6 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                 <div class="story-actions">
                     {% if can_bookmark %}
                         {% include "stories/_bookmark_button.html" with story_id=story.storyid bookmarked=bookmarked only %}
-                    {% endif %}
-                    {% if is_historical %}
-                        {% url "story_revision" story.storyid revision.revisionnum as share_url %}
-                    {% else %}
-                        {% url "story_detail" story.storyid as share_url %}
                     {% endif %}
                     {% include "stories/_share_button.html" with share_url=share_url only %}
                     <a class="history-button" href="{% url 'story_history' story.storyid %}">
