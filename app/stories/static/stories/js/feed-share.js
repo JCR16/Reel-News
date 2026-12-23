@@ -1,12 +1,9 @@
 /*
  * Source Attribution
- * Reel News team: Copies story links to the clipboard and reports the result.
+ * Reel News team: Copies story and original source links and reports the result.
  */
 
-document.querySelectorAll(".article-share").forEach((share) => {
-    const button = share.querySelector(".share-button");
-    const status = share.querySelector(".article-share-status");
-    const storyFeed = share.closest(".feed");
+function bindLinkCopy(button, status, getUrl, { success, failure, duration, storyFeed }) {
     let statusTimeout;
     let request = 0;
 
@@ -22,19 +19,33 @@ document.querySelectorAll(".article-share").forEach((share) => {
         const currentRequest = request;
         storyFeed?.addEventListener("scroll", clearStatus, { passive: true });
 
-        let message;
+        let copied = false;
         try {
-            const storyUrl = new URL(button.dataset.shareUrl, window.location.origin);
-            await navigator.clipboard.writeText(storyUrl.href);
-            message = "Link copied";
+            await navigator.clipboard.writeText(getUrl());
+            copied = true;
         } catch {
-            message = "Couldn’t copy link";
+            // Clipboard access may be denied or unavailable outside secure contexts.
         }
 
         // Ignore clipboard results that arrive after leaving the card.
         if (currentRequest === request) {
-            status.textContent = message;
-            statusTimeout = window.setTimeout(clearStatus, 2500);
+            status.classList.toggle("is-error", !copied);
+            status.textContent = copied ? success : failure;
+            statusTimeout = window.setTimeout(clearStatus, duration);
         }
     });
+}
+
+document.querySelectorAll(".article-share").forEach((share) => {
+    const button = share.querySelector(".share-button");
+    bindLinkCopy(button, share.querySelector(".article-share-status"),
+        () => new URL(button.dataset.shareUrl, window.location.origin).href,
+        { success: "Link copied", failure: "Couldn’t copy link", duration: 2500, storyFeed: share.closest(".feed") });
+});
+
+document.querySelectorAll(".source-copy").forEach((button) => {
+    const card = button.parentElement;
+    bindLinkCopy(button, card.querySelector(".source-copy-status"),
+        () => card.querySelector(".source-card").getAttribute("href"),
+        { success: "Copied! ✓", failure: "Copy failed", duration: 2000 });
 });

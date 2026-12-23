@@ -20,7 +20,20 @@ class SourceCardTests(SimpleTestCase):
             "sources": [{"articleid": article, "framing_group": "center"}],
         })
         start = html.index('<a class="source-card"')
-        return html[start:html.index("</a>", start) + 4]
+        return html[start:html.index("</li>", start)]
+
+    def test_copy_action_is_outside_link_with_or_without_publication_date(self):
+        for published in (None, datetime(2026, 12, 7, tzinfo=timezone.utc)):
+            with self.subTest(published=published):
+                card = self.render_card(published=published)
+                link, controls = card.split("</a>")
+                self.assertIn('href="https://example.com/news"', link)
+                self.assertIn('class="source-footer"', link)
+                self.assertNotIn("<button", link)
+                self.assertIn('<button type="button" class="source-copy"', controls)
+                self.assertIn('aria-label="Copy source link"', controls)
+                self.assertIn('title="Copy source link"', controls)
+                self.assertIn('class="source-copy-status" role="status"', controls)
 
     def test_publication_date_and_decorative_logo(self):
         card = self.render_card(

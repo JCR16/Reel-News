@@ -225,6 +225,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                                                     {% endwith %}
                                                 </span>
                                                 <strong class="source-title" title="{{ link.articleid.title }}">{{ link.articleid.title }}</strong>
+                                                <span class="source-footer">
                                                 {% with published=link.articleid.datepublished %}
                                                     {% if published %}
                                                         <span class="source-date">
@@ -237,7 +238,17 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                                                         </span>
                                                     {% endif %}
                                                 {% endwith %}
+                                                </span>
                                             </a>
+                                            <button type="button" class="source-copy"
+                                                    aria-label="Copy source link" title="Copy source link">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                                     stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                                    <rect x="3" y="8" width="13" height="13" rx="3" />
+                                                    <path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2" />
+                                                </svg>
+                                            </button>
+                                            <span class="source-copy-status" role="status" aria-atomic="true"></span>
                                         </li>
                                     {% endfor %}
                                 </ul>

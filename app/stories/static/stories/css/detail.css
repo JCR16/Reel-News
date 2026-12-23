@@ -252,6 +252,8 @@ body.detail-page {
 }
 
 .source-list > li {
+  position: relative;
+  --copy-space: 76px;
   min-width: 0;
   scroll-snap-align: start;
 }
@@ -343,9 +345,60 @@ body.detail-page {
   line-height: 1.2;
 }
 
-.source-date {
+.source-footer {
   margin-top: auto;
+  margin-right: var(--copy-space);
+  font-size: 11px;
+  min-height: 1.2em;
   white-space: nowrap;
+}
+
+.source-date time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.source-copy {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 4px 0 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #8c9bb0;
+  cursor: pointer;
+}
+
+.source-copy:is(:hover, :focus-visible) {
+  color: #e7e9ec;
+}
+
+.source-copy:focus-visible {
+  outline: 2px solid #75b6ff;
+  outline-offset: -3px;
+}
+
+.source-copy:has(+ .source-copy-status:not(:empty)) {
+  width: calc(var(--copy-space) + 13px);
+  color: transparent;
+}
+
+.source-copy-status {
+  position: absolute;
+  right: 13px;
+  bottom: 13px;
+  color: #60e5a1;
+  font: 500 11px/1.2 Inter, system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.source-copy-status.is-error {
+  color: #ffb4ab;
 }
 
 .source-location {
