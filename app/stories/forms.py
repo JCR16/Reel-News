@@ -389,6 +389,9 @@ class StoryAdminForm(forms.ModelForm):
         fields = "__all__"
         labels = {"imageurl": "Image URL"}
 
+    class Media:
+        js = ("stories/js/story-image-preview.js",)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
