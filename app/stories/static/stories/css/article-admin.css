@@ -1,0 +1,21 @@
+#article_form .article-dates:not([open]) {
+    border-bottom: 1px solid var(--hairline-color);
+}
+
+#article_form .article-dates > summary {
+    padding: 10px;
+    font: inherit;
+    color: inherit;
+}
+
+#article_form .revert-classification {
+    margin-inline-start: 8px;
+    padding: 5px 8px;
+    font-size: 0.8125rem;
+}
+
+#article_form .classification-status:not(:empty) {
+    margin-inline-start: 8px;
+    color: var(--body-quiet-color);
+    font-size: 0.8125rem;
+}

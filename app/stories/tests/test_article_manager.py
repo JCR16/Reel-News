@@ -364,12 +364,34 @@ class ArticleCreationTests(SimpleTestCase):
         # Verify that a duplicate article was not created.
         self.mock_create.assert_not_called()
 
+    def test_reuse_preserves_original_or_missing_attribution(self):
+        self.mock_lookup.return_value = self.article
+        for original in (None, MagicMock()):
+            with self.subTest(original=original):
+                self.article.added_by_user = original
+                result = get_or_create_article(
+                    self.title, self.link, self.text, self.publisher,
+                    added_by_user=MagicMock(is_authenticated=True),
+                )
+                self.assertIs(result, self.article)
+                self.assertIs(result.added_by_user, original)
+                result.save.assert_not_called()
+        self.mock_create.assert_not_called()
+
+    def test_new_article_without_authenticated_user(self):
+        self.mock_lookup.return_value = None
+        for kwargs in ({}, {"added_by_user": MagicMock(is_authenticated=False)}):
+            with self.subTest(kwargs=kwargs):
+                get_or_create_article(self.title, self.link, self.text, self.publisher, **kwargs)
+                self.assertIsNone(self.mock_create.call_args.kwargs["added_by_user"])
+
     def test_create_new_article(self):
         """Create a new article using the current normalized hash"""
 
         # Simulate an article that does not exist in the database.
         self.mock_lookup.return_value = None
         self.mock_create.return_value = self.article
+        user = MagicMock(is_authenticated=True)
 
         # Mock the timestamp to verify the dateaccessed field.
         with patch(
@@ -381,6 +403,7 @@ class ArticleCreationTests(SimpleTestCase):
                 self.link,
                 self.text,
                 self.publisher,
+                added_by_user=user,
             )
 
             # Verify that the new article contains the correct
@@ -390,6 +413,7 @@ class ArticleCreationTests(SimpleTestCase):
                 link=self.link,
                 hash=hash_article_v2(self.text),
                 publisherid=self.publisher,
+                added_by_user=user,
                 dateaccessed=mock_now.return_value,
             )
 

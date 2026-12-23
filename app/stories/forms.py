@@ -2,14 +2,18 @@
 # Reel News team: Defines editorial forms for source articles, story generation, revisions, and tags.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+import json
 import re
+from typing import get_args
 from urllib.parse import urlsplit
 
 from django import forms
 from django.conf import settings
+from django.contrib.admin.widgets import AdminURLFieldWidget
 from django.urls import reverse
 from django.utils.html import format_html
-from stories.models import Publisher, Story, Tag
+from stories.models import Article, Publisher, Story, Tag
+from stories.services.bias_classifier import NonPoliticalLabel, PoliticalLabel
 
 
 def _normalize_publisher_name(name):
@@ -64,6 +68,93 @@ def _publisher_change_link(publisher):
         "View duplicate publisher</a>",
         reverse("admin:stories_publisher_change", args=(publisher.pk,)),
     )
+
+
+class ArticleAdminForm(forms.ModelForm):
+    positive, negative, neutral = get_args(NonPoliticalLabel)
+    category_labels = {
+        True: (*get_args(PoliticalLabel), "Unclear"),
+        False: (positive, neutral, negative, "Unclear"),
+    }
+    biascategory = forms.TypedChoiceField(
+        label="Bias category", required=False, empty_value=None,
+        help_text=(
+            "Changing the classification sets Bias source to manual, records you as "
+            "the editor, and clears the AI bias score and confidence."
+        ),
+    )
+
+    class Meta:
+        model = Article
+        labels = {
+            "publisherid": "Publisher",
+            "link": "Article URL",
+            "dateaccessed": "Date accessed",
+            "datepublished": "Date published",
+            "lastchecked": "Last checked",
+            "ispolitical": "Is political",
+            "biasjustification": "Bias justification",
+        }
+        widgets = {"link": AdminURLFieldWidget}
+        exclude = ("added_by_user", "classified_by_user", "biassource", "biasconfidence", "aibiasscore")
+
+    class Media:
+        js = ("stories/js/article-classification.js",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "biascategory" not in self.fields:
+            return
+        field = self.fields["biascategory"]
+        field.widget.attrs["data-categories"] = json.dumps(self.category_labels)
+        labels = list(dict.fromkeys(self.category_labels[True] + self.category_labels[False]))
+        # Keep a historical value selectable only on its own article.
+        current = self.instance.biascategory
+        if self.instance.pk is not None:
+            # Capture the database value before bound form validation updates the instance.
+            field.widget.attrs["data-saved-justification"] = self.instance.biasjustification or ""
+            political = self.instance.ispolitical
+            field.widget.attrs["data-saved-category"] = current or ""
+            field.widget.attrs["data-saved-political"] = {
+                True: "true", False: "false", None: "unknown",
+            }[political]
+            field.help_text = format_html(
+                "<strong>Saved category:</strong> {} (Is political: {}).<br>{}",
+                current or "Unclassified",
+                {True: "Yes", False: "No", None: "Unknown"}[political],
+                field.help_text,
+            )
+        if current and current not in labels:
+            labels.append(current)
+        field.choices = [
+            ("", "Unclassified"), *((label, label) for label in labels)
+        ]
+
+    @property
+    def classification_changed(self):
+        return "biascategory" in self.changed_data or "ispolitical" in self.changed_data
+
+    def clean_biasjustification(self):
+        justification = self.cleaned_data["biasjustification"]
+        if self.cleaned_data.get("biascategory") and self.classification_changed and justification:
+            # Browsers submit textarea line breaks as CRLF.
+            original = self.instance.biasjustification or ""
+            if justification.splitlines() == original.strip().splitlines():
+                return None
+        return justification
+
+    def clean(self):
+        data = super().clean()
+        category = data.get("biascategory")
+        if not category or not self.classification_changed:
+            return data
+
+        political = data.get("ispolitical")
+        if political is None:
+            self.add_error("ispolitical", "Select Yes or No to classify this article.")
+        elif category not in self.category_labels[political]:
+            self.add_error("biascategory", "Choose a category compatible with the political setting.")
+        return data
 
 
 class ArticleInputForm(forms.Form):
@@ -277,6 +368,7 @@ class StoryAdminForm(forms.ModelForm):
     class Meta:
         model = Story
         fields = "__all__"
+        labels = {"imageurl": "Image URL"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

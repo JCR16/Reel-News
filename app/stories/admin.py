@@ -41,6 +41,7 @@ from .services.story_publication import (
 )
 
 from .forms import (
+    ArticleAdminForm,
     ArticleFormSet,
     PublisherAdminForm,
     RevisionRejectionForm,
@@ -86,6 +87,96 @@ class PublisherAdmin(admin.ModelAdmin):
     # Add a sidebar filter for political bias category.
     list_filter = ("biascategory",)
 
+class ArticleUserFilter(admin.SimpleListFilter):
+    def lookups(self, request, model_admin):
+        username = f"{self.parameter_name}__username"
+        users = model_admin.get_queryset(request).order_by(username).values_list(
+            f"{self.parameter_name}_id", username
+        ).distinct()
+        return [
+            (str(pk), name) if pk is not None else ("unknown", "Unknown")
+            for pk, name in users
+        ]
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+        if value == "unknown":
+            return queryset.filter(**{f"{self.parameter_name}__isnull": True})
+        try:
+            user_id = int(value)
+        except ValueError:
+            return queryset.none()
+        return queryset.filter(**{f"{self.parameter_name}_id": user_id})
+
+
+class AddedByUserFilter(ArticleUserFilter):
+    title = "Added by user"
+    parameter_name = "added_by_user"
+
+
+class ClassifiedByUserFilter(ArticleUserFilter):
+    title = "Classified by user"
+    parameter_name = "classified_by_user"
+
+
+class ArticleBiasFilter(admin.SimpleListFilter):
+    def lookups(self, request, model_admin):
+        values = model_admin.get_queryset(request).order_by(self.field).values_list(
+            self.field, flat=True
+        ).distinct()
+        # Keep literal stored labels separate from the combined NULL/blank choice.
+        choices = [(f"value:{value}", value) for value in values if value]
+        if len(choices) < len(values):
+            choices.append(("missing", self.empty_label))
+        return choices
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+        if value == "missing":
+            return queryset.filter(Q(**{f"{self.field}__isnull": True}) | Q(**{self.field: ""}))
+        return queryset.filter(**{self.field: value.removeprefix("value:")})
+
+
+class ArticleBiasSourceFilter(ArticleBiasFilter):
+    title = "Bias source"
+    parameter_name = "bias_source"
+    field = "biassource"
+    empty_label = "Unknown"
+
+
+class ArticleBiasCategoryFilter(ArticleBiasFilter):
+    title = "Bias category"
+    parameter_name = "bias_category"
+    field = "biascategory"
+    empty_label = "Unclassified"
+
+
+class ArticlePoliticalFilter(admin.SimpleListFilter):
+    title = "Is political"
+    parameter_name = "is_political"
+
+    def lookups(self, request, model_admin):
+        return [("yes", "Yes"), ("no", "No"), ("unknown", "Unknown")]
+
+    def queryset(self, request, queryset):
+        values = {"yes": True, "no": False, "unknown": None}
+        if self.value() not in values:
+            return queryset
+        return queryset.filter(ispolitical=values[self.value()])
+
+
+class ArticlePublisherFilter(admin.RelatedFieldListFilter):
+    template = "admin/stories/article/publisher_filter.html"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = "Publisher"
+
+
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
     """
@@ -104,15 +195,75 @@ class ArticleAdmin(admin.ModelAdmin):
     # Search by article title or publisher name.
     search_fields = ("title", "publisherid__name")
 
-    # Filter by publisher and publication/access dates.
+    # Keep attribution and classification filters alongside publisher and dates.
     list_filter = (
-        "publisherid",
+        ("publisherid", ArticlePublisherFilter),
         "datepublished",
         "dateaccessed",
+        AddedByUserFilter,
+        ClassifiedByUserFilter,
+        ArticleBiasSourceFilter,
+        ArticleBiasCategoryFilter,
+        ArticlePoliticalFilter,
     )
 
     # Search for publishers by name when adding an article.
     autocomplete_fields = ("publisherid",)
+    form = ArticleAdminForm
+    readonly_fields = (
+        "added_by_user", "classified_by_user", "biassource", "biasconfidence",
+        "hash", "aibiasscore", "bias_source", "bias_confidence", "ai_bias_score",
+    )
+
+    fieldsets = (
+        ("Article Information", {"fields": (
+            "title", "publisherid", "link", "hash",
+            "dateaccessed", "datepublished", "lastchecked", "added_by_user",
+        )}),
+        ("Classification", {
+            "fields": ("ispolitical", "biascategory", "biasjustification"),
+        }),
+        ("Classification Metadata", {
+            "classes": ("collapse",),
+            "fields": ("bias_source", "bias_confidence", "ai_bias_score", "classified_by_user"),
+        }),
+    )
+
+    class Media:
+        css = {"all": ("stories/css/article-admin.css",)}
+        js = ("stories/js/article-dates.js",)
+
+    @admin.display(description="Bias source")
+    def bias_source(self, obj):
+        return obj.biassource
+
+    @admin.display(description="Bias confidence")
+    def bias_confidence(self, obj):
+        return obj.biasconfidence
+
+    @admin.display(description="AI bias score")
+    def ai_bias_score(self, obj):
+        return obj.aibiasscore
+
+    def save_model(self, request, obj, form, change):
+        user = getattr(request, "user", None)
+        actor = user if getattr(user, "is_authenticated", False) else None
+        if not change:
+            obj.added_by_user = actor
+
+        if form is not None and form.classification_changed:
+            if obj.biascategory:
+                obj.biassource = "manual"
+                obj.classified_by_user = actor
+                obj.aibiasscore = None
+                obj.biasconfidence = None
+            elif "biascategory" in form.changed_data:
+                obj.biassource = None
+                obj.classified_by_user = None
+                obj.aibiasscore = None
+                obj.biasconfidence = None
+                obj.biasjustification = None
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Publisher", ordering="publisherid__name")
     def publisher_name(self, obj):
@@ -149,6 +300,82 @@ class CurrentRevisionStatusFilter(admin.SimpleListFilter):
             revisions__revisionnum=F("currentrevisionnum"),
             revisions__status=self.value(),
         )
+
+class RevisionAttributionFilter(admin.SimpleListFilter):
+    """Limit both sidebar choices and matches to the relevant revision."""
+
+    revision_number = F("storyid__currentrevisionnum")
+
+    def lookups(self, request, model_admin):
+        stories = model_admin.get_queryset(request)
+        revisions = StoryRevision.objects.using(stories.db).filter(
+            storyid_id__in=stories.values("pk"),
+            revisionnum=self.revision_number,
+        )
+        if self.field == "generation_model":
+            models = revisions.exclude(generation_model__isnull=True).exclude(
+                generation_model=""
+            ).order_by("generation_model").values_list("generation_model", flat=True).distinct()
+            # Keep real identifiers separate from the missing-value option.
+            choices = [(f"model:{model}", model) for model in models]
+        else:
+            username = f"{self.field}__username"
+            users = revisions.filter(**{f"{self.field}__isnull": False}).order_by(
+                username
+            ).values_list(f"{self.field}_id", username).distinct()
+            choices = [(str(pk), name) for pk, name in users]
+
+        choices.append(("unknown", "Unknown"))
+        if self.field == "reviewed_by_user":
+            choices.append(("not_reviewed", "Not reviewed"))
+        return choices
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+
+        revisions = StoryRevision.objects.filter(revisionnum=self.revision_number)
+        if value == "unknown":
+            # Excluding known rows also covers stories missing the revision itself.
+            known = Q(**{f"{self.field}__isnull": False})
+            if self.field == "generation_model":
+                known &= ~Q(generation_model="")
+            elif self.field == "reviewed_by_user":
+                known |= Q(status="Draft")
+            return queryset.exclude(pk__in=revisions.filter(known).values("storyid_id"))
+
+        if self.field == "reviewed_by_user" and value == "not_reviewed":
+            matches = revisions.filter(status="Draft", reviewed_by_user__isnull=True)
+        elif self.field == "generation_model":
+            matches = revisions.filter(generation_model=value.removeprefix("model:"))
+        else:
+            try:
+                user_id = int(value)
+            except ValueError:
+                return queryset.none()
+            matches = revisions.filter(**{f"{self.field}_id": user_id})
+        return queryset.filter(pk__in=matches.values("storyid_id"))
+
+
+class StoryCreatorFilter(RevisionAttributionFilter):
+    title = "story creator"
+    parameter_name = "story_creator"
+    field = "created_by_user"
+    revision_number = 1
+
+
+class CurrentRevisionGenerationModelFilter(RevisionAttributionFilter):
+    title = "current revision generation model"
+    parameter_name = "current_revision_generation_model"
+    field = "generation_model"
+
+
+class CurrentRevisionReviewerFilter(RevisionAttributionFilter):
+    title = "current revision reviewer"
+    parameter_name = "current_revision_reviewer"
+    field = "reviewed_by_user"
+
 
 class PublicationStateFilter(admin.SimpleListFilter):
     """
@@ -250,6 +477,9 @@ class StoryAdmin(admin.ModelAdmin):
         CurrentRevisionStatusFilter,
         PublicationStateFilter,
         StoryTagFilter,
+        StoryCreatorFilter,
+        CurrentRevisionGenerationModelFilter,
+        CurrentRevisionReviewerFilter,
         "status",
         "datecreated",
     )
@@ -263,12 +493,15 @@ class StoryAdmin(admin.ModelAdmin):
         "status",
         "currentrevisionnum",
         "publishedrevisionnum",
+        "story_creator",
         "datecreated",
         "datemodified",
+        "current_revision_metadata",
         "current_headline",
         "current_summary",
         "current_sources",
         "current_review_feedback",
+        "published_revision_metadata",
         "published_headline",
         "published_summary",
         "published_sources",
@@ -281,6 +514,7 @@ class StoryAdmin(admin.ModelAdmin):
                 "fields": [
                     "status",
                     "imageurl",
+                    "story_creator",
                     "datecreated",
                     "datemodified",
                 ],
@@ -305,6 +539,7 @@ class StoryAdmin(admin.ModelAdmin):
                     "current_summary",
                     "current_sources",
                     "review_feedback",
+                    "current_revision_metadata",
                 ],
             },
         ),
@@ -317,6 +552,7 @@ class StoryAdmin(admin.ModelAdmin):
                     "published_headline",
                     "published_summary",
                     "published_sources",
+                    "published_revision_metadata",
                 ],
             },
         ),
@@ -485,7 +721,9 @@ class StoryAdmin(admin.ModelAdmin):
                     # Gemini generates the headline and summary.
                     # Our service saves the story, revision,
                     # articles, and relationships to PostgreSQL.
-                    story = generate_and_save_story(articles)
+                    story = generate_and_save_story(
+                        articles, created_by_user=request.user
+                    )
 
                 except Exception:
                     # Log the full error for debugging without
@@ -550,6 +788,57 @@ class StoryAdmin(admin.ModelAdmin):
 
         return revision.status if revision else "No revision available"
 
+    def _display_revision(self, obj, number):
+        if not obj.pk or not number:
+            return None
+
+        # Share one lookup across the change form's read-only fields.
+        if not hasattr(obj, "_admin_display_revisions"):
+            numbers = {1, obj.currentrevisionnum, obj.publishedrevisionnum} - {None}
+            revisions = obj.revisions.filter(revisionnum__in=numbers).select_related(
+                "created_by_user", "reviewed_by_user"
+            )
+            obj._admin_display_revisions = {r.revisionnum: r for r in revisions}
+        return obj._admin_display_revisions.get(number)
+
+    @staticmethod
+    def _creator(revision):
+        if revision and revision.created_by_user:
+            return revision.created_by_user.username
+        return "Unknown"
+
+    @staticmethod
+    def _reviewer(revision):
+        if revision and revision.reviewed_by_user:
+            return revision.reviewed_by_user.username
+        if revision and revision.status == "Draft":
+            return "Not reviewed"
+        return "Unknown"
+
+    @admin.display(description="Story creator")
+    def story_creator(self, obj):
+        return self._creator(self._display_revision(obj, 1))
+
+    def _revision_metadata(self, revision):
+        model = revision.generation_model if revision else None
+        return format_html(
+            "<details><summary>Revision metadata</summary>"
+            "<dl><dt>Created by</dt><dd>{}</dd>"
+            "<dt>Generation model</dt><dd>{}</dd>"
+            "<dt>Reviewed by</dt><dd>{}</dd></dl></details>",
+            self._creator(revision),
+            model or "Unknown",
+            self._reviewer(revision),
+        )
+
+    @admin.display(description="Attribution")
+    def current_revision_metadata(self, obj):
+        return self._revision_metadata(self._display_revision(obj, obj.currentrevisionnum))
+
+    @admin.display(description="Attribution")
+    def published_revision_metadata(self, obj):
+        return self._revision_metadata(self._display_revision(obj, obj.publishedrevisionnum))
+
     @admin.display(description="Current Headline")
     def current_headline(self, obj):
         """
@@ -573,9 +862,7 @@ class StoryAdmin(admin.ModelAdmin):
         if not obj.pk or not obj.currentrevisionnum:
             return "No revision available"
 
-        revision = obj.revisions.filter(
-            revisionnum=obj.currentrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.currentrevisionnum)
 
         return revision.summary if revision else "No revision available"
 
@@ -758,6 +1045,7 @@ class StoryAdmin(admin.ModelAdmin):
                     revision = generate_and_save_revision(
                         story_id,
                         articles,
+                        created_by_user=request.user,
                     )
 
                 except Exception:
@@ -829,6 +1117,9 @@ class StoryAdmin(admin.ModelAdmin):
         revisions = list(
             StoryRevision.objects.filter(
                 storyid=story
+            ).select_related(
+                "created_by_user",
+                "reviewed_by_user",
             ).order_by("-revisionnum")
         )
 
@@ -893,6 +1184,7 @@ class StoryAdmin(admin.ModelAdmin):
                 approve_revision(
                     story.pk,
                     expected_revision_num=story.currentrevisionnum,
+                    reviewed_by_user=request.user,
                 )
 
                 approved += 1
@@ -1098,6 +1390,7 @@ class StoryAdmin(admin.ModelAdmin):
             revision = approve_revision(
                 story_id,
                 expected_revision_num=expected_revision_num,
+                reviewed_by_user=request.user,
             )
 
         except Story.DoesNotExist:
@@ -1218,6 +1511,7 @@ class StoryAdmin(admin.ModelAdmin):
                     revision = reject_revision(
                         story_id,
                         feedback=form.cleaned_data["feedback"],
+                        reviewed_by_user=request.user,
                         expected_revision_num=form.cleaned_data[
                             "expected_revision_num"
                         ],
@@ -1336,6 +1630,7 @@ class StoryAdmin(admin.ModelAdmin):
             # original articles, headline, summary, and feedback.
             revision = regenerate_rejected_revision(
                 story_id,
+                created_by_user=request.user,
                 expected_revision_num=expected_revision_num,
             )
 
@@ -1379,9 +1674,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No revision available"
 
         # Retrieve the current revision.
-        revision = obj.revisions.filter(
-            revisionnum=obj.currentrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.currentrevisionnum)
 
         # Display the feedback if it exists.
         if revision and revision.reviewfeedback:
@@ -1497,9 +1790,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No published revision available"
 
         # Retrieve the revision currently visible to readers.
-        revision = obj.revisions.filter(
-            revisionnum=obj.publishedrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.publishedrevisionnum)
 
         return revision.headline if revision else "No published revision available"
 
@@ -1516,9 +1807,7 @@ class StoryAdmin(admin.ModelAdmin):
             return "No published revision available"
 
         # Retrieve the revision currently visible to readers.
-        revision = obj.revisions.filter(
-            revisionnum=obj.publishedrevisionnum
-        ).first()
+        revision = self._display_revision(obj, obj.publishedrevisionnum)
 
         return revision.summary if revision else "No published revision available"
 

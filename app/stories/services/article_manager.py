@@ -70,7 +70,7 @@ def find_existing_article(text: str):
     return Article.objects.filter(hash=legacy_hash).first()
 
 
-def get_or_create_article(title: str, link: str, text: str, publisher):
+def get_or_create_article(title: str, link: str, text: str, publisher, added_by_user=None):
     # Check whether the article already exists
     existing_article = find_existing_article(text)
 
@@ -83,5 +83,8 @@ def get_or_create_article(title: str, link: str, text: str, publisher):
         link=link,
         hash=hash_article_v2(text),
         publisherid=publisher,
+        added_by_user=(
+            added_by_user if getattr(added_by_user, "is_authenticated", False) else None
+        ),
         dateaccessed=timezone.now(),
     )

@@ -12,6 +12,7 @@ from stories.services.story_manager import cleanup_unused_article_text
 def approve_revision(
     story_id: int,
     expected_revision_num: int,
+    reviewed_by_user=None,
 ):
     """
     Approve the current Draft revision of a story.
@@ -50,7 +51,10 @@ def approve_revision(
 
     # Mark the current revision as Published.
     revision.status = "Published"
-    revision.save(update_fields=["status"])
+    revision.reviewed_by_user = (
+        reviewed_by_user if getattr(reviewed_by_user, "is_authenticated", False) else None
+    )
+    revision.save(update_fields=["status", "reviewed_by_user"])
 
     # Update the story's publicly visible revision.
     story.publishedrevisionnum = revision.revisionnum
@@ -80,6 +84,7 @@ def reject_revision(
     story_id: int,
     feedback: str,
     expected_revision_num: int,
+    reviewed_by_user=None,
 ):
     """
     Reject the current Draft revision of a story and save
@@ -122,9 +127,12 @@ def reject_revision(
     # Reject the revision and save the feedback.
     revision.status = "Rejected"
     revision.reviewfeedback = feedback.strip()
+    revision.reviewed_by_user = (
+        reviewed_by_user if getattr(reviewed_by_user, "is_authenticated", False) else None
+    )
 
     revision.save(
-        update_fields=["status", "reviewfeedback"]
+        update_fields=["status", "reviewfeedback", "reviewed_by_user"]
     )
 
     # If the story has never been published, mark it as

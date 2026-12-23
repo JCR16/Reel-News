@@ -26,7 +26,7 @@ from stories.services.story_manager import (
     get_or_classify_article_bias,
 )
 
-from stories.services.bias_classifier import ArticleBias
+from stories.services.bias_classifier import ClassifiedArticleBias
 
 class StoryCreationTests(SimpleTestCase):
     """Story and Revision Creation"""
@@ -80,10 +80,13 @@ class StoryCreationTests(SimpleTestCase):
         mock_revision.objects.create.return_value = self.revision
 
         # Create the first revision.
+        user = MagicMock(is_authenticated=True)
         result = create_story_revision.__wrapped__(
             self.story,
             headline="Initial headline",
             summary="Initial summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that revision numbering starts at 1.
@@ -93,6 +96,8 @@ class StoryCreationTests(SimpleTestCase):
             datecreated=self.now,
             headline="Initial headline",
             summary="Initial summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that the story now references its first revision.
@@ -140,6 +145,8 @@ class StoryCreationTests(SimpleTestCase):
                     datecreated=self.now,
                     headline="Updated headline",
                     summary="Updated summary.",
+                    created_by_user=None,
+                    generation_model=None,
                 )
 
                 self.assertEqual(
@@ -174,6 +181,7 @@ class StoryCreationTests(SimpleTestCase):
             self.story,
             headline="New headline",
             summary="New summary.",
+            created_by_user=MagicMock(is_authenticated=False),
         )
 
         # Verify that the new revision was created.
@@ -183,6 +191,8 @@ class StoryCreationTests(SimpleTestCase):
             datecreated=self.now,
             headline="New headline",
             summary="New summary.",
+            created_by_user=None,
+            generation_model=None,
         )
 
         # Only the current revision pointer should advance.
@@ -242,6 +252,7 @@ class ArticleLinkingTests(SimpleTestCase):
         self.revision.revisionnum = 2
 
         # Create the mock publisher and article.
+        self.revision.created_by_user = MagicMock(is_authenticated=True)
         self.publisher = MagicMock(spec=Publisher)
         self.publisher.pk = 5
 
@@ -313,6 +324,7 @@ class ArticleLinkingTests(SimpleTestCase):
             link="https://example.com/article",
             text="This is the original article text.",
             publisher=self.publisher,
+            added_by_user=self.revision.created_by_user,
         )
 
         # Verify that the article was locked.
@@ -467,6 +479,7 @@ class ArticleLinkingTests(SimpleTestCase):
             True,
         )
 
+        self.revision.created_by_user = None
         # Attach the individual mocks to a shared parent so
         # calls can be tracked across multiple components.
         operations = MagicMock()
@@ -508,6 +521,7 @@ class ArticleLinkingTests(SimpleTestCase):
                     link="https://example.com/article",
                     text="This is the original article text.",
                     publisher=self.publisher,
+                    added_by_user=None,
                 ),
                 call.lock_article(),
                 call.lock_article().get(pk=10),
@@ -547,7 +561,8 @@ class StoryGenerationTests(SimpleTestCase):
         ]
 
         # Simulate the structured article classification response.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -563,6 +578,7 @@ class StoryGenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Generated headline",
             "summary": "Generated neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Create the mock story and initial revision.
@@ -627,7 +643,8 @@ class StoryGenerationTests(SimpleTestCase):
     def test_generate_story(self):
         """Generate and save a new story"""
 
-        result = generate_and_save_story(self.articles)
+        user = MagicMock(is_authenticated=True)
+        result = generate_and_save_story(self.articles, created_by_user=user)
 
         # Verify that Gemini received only the source article texts.
         self.mock_generate.assert_called_once_with(
@@ -648,6 +665,8 @@ class StoryGenerationTests(SimpleTestCase):
             self.story,
             headline="Generated headline",
             summary="Generated neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that both articles were linked to the initial revision.
@@ -731,6 +750,8 @@ class StoryGenerationTests(SimpleTestCase):
             self.story,
             headline="Generated headline",
             summary="Generated neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         # No articles should be linked without a successful revision.
@@ -808,6 +829,8 @@ class StoryGenerationTests(SimpleTestCase):
                     self.story,
                     headline="Generated headline",
                     summary="Generated neutral summary.",
+                    created_by_user=None,
+                    generation_model="test-model",
                 ),
                 call.link_article(
                     self.story,
@@ -852,7 +875,8 @@ class RevisionGenerationTests(SimpleTestCase):
         ]
 
         # Simulate the structured article classification response.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -868,6 +892,7 @@ class RevisionGenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Updated headline",
             "summary": "Updated neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Create the story as it exists before Gemini generation.
@@ -957,7 +982,8 @@ class RevisionGenerationTests(SimpleTestCase):
     def test_generate_revision(self):
         """Generate a new revision of an existing story"""
 
-        result = generate_and_save_revision(1, self.articles)
+        user = MagicMock(is_authenticated=True)
+        result = generate_and_save_revision(1, self.articles, created_by_user=user)
 
         # Verify that the existing story and revision were retrieved.
         self.mock_story.objects.get.assert_called_once_with(
@@ -1005,6 +1031,8 @@ class RevisionGenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Updated headline",
             summary="Updated neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that both updated source articles were linked.
@@ -1058,6 +1086,8 @@ class RevisionGenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Updated headline",
             summary="Updated neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         self.assertIs(result, self.new_revision)
@@ -1336,6 +1366,8 @@ class RevisionGenerationTests(SimpleTestCase):
                     self.locked_story,
                     headline="Updated headline",
                     summary="Updated neutral summary.",
+                    created_by_user=None,
+                    generation_model="test-model",
                 ),
                 call.link_article(
                     self.locked_story,
@@ -1449,6 +1481,7 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
         self.generated = {
             "headline": "Improved headline",
             "summary": "Improved neutral summary.",
+            "generation_model": "test-model",
         }
 
         # Mock database models.
@@ -1534,7 +1567,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
     def test_regenerate_unpublished_story(self):
         """Regenerate a rejected unpublished story"""
 
-        result = regenerate_rejected_revision(1, 1)
+        user = MagicMock(is_authenticated=True)
+        result = regenerate_rejected_revision(1, 1, created_by_user=user)
 
         # Verify that the story was initially retrieved.
         self.mock_story.objects.get.assert_called_once_with(
@@ -1603,6 +1637,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Improved headline",
             summary="Improved neutral summary.",
+            created_by_user=user,
+            generation_model="test-model",
         )
 
         # Verify that the original articles were linked to the new revision.
@@ -1675,6 +1711,8 @@ class RejectedRevisionRegenerationTests(SimpleTestCase):
             self.locked_story,
             headline="Improved headline",
             summary="Improved neutral summary.",
+            created_by_user=None,
+            generation_model="test-model",
         )
 
         # Verify that the rejected revision remains unchanged.
@@ -2053,7 +2091,8 @@ class ArticleBiasClassificationTests(SimpleTestCase):
         # Simulate an existing article and classification result.
         self.article = MagicMock()
 
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -2261,8 +2300,13 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.article = MagicMock()
         self.link = MagicMock()
 
+        self.revision.created_by_user = MagicMock(is_authenticated=True)
+        self.original_creator = self.article.added_by_user = MagicMock()
+        self.original_classifier = self.article.classified_by_user = MagicMock()
+
         # Define a new classification result.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -2320,8 +2364,10 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(
             self.article.biassource,
-            "Reel News (Gemini)",
+            "test-decision-model",
         )
+        self.assertIs(self.article.classified_by_user, self.revision.created_by_user)
+        self.assertIs(self.article.added_by_user, self.original_creator)
         self.assertIsNone(self.article.biasjustification)
 
         # Verify that only classification-related fields are saved.
@@ -2331,6 +2377,7 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
                 "biasconfidence",
                 "ispolitical",
                 "biassource",
+                "classified_by_user",
                 "biasjustification",
             ]
         )
@@ -2360,6 +2407,8 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertEqual(self.article.biasconfidence, 0.75)
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(self.article.biassource, "Manual")
+        self.assertIs(self.article.classified_by_user, self.original_classifier)
+        self.assertIs(self.article.added_by_user, self.original_creator)
         self.assertEqual(
             self.article.biasjustification,
             "Editorial assessment",
@@ -2394,8 +2443,10 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(
             self.article.biassource,
-            "Reel News (Gemini)",
+            "test-decision-model",
         )
+        self.assertIs(self.article.classified_by_user, self.revision.created_by_user)
+        self.assertIs(self.article.added_by_user, self.original_creator)
 
         # Verify that outdated classification justification is removed.
         self.assertIsNone(self.article.biasjustification)
@@ -2407,9 +2458,40 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
                 "biasconfidence",
                 "ispolitical",
                 "biassource",
+                "classified_by_user",
                 "biasjustification",
             ]
         )
+
+    def test_automated_reclassification_clears_previous_classifier(self):
+        self.article_data["reclassify"] = True
+        self.article.biascategory = "Right"
+        for user in (None, MagicMock(is_authenticated=False)):
+            with self.subTest(user=user):
+                self.article.classified_by_user = self.original_classifier
+                self.revision.created_by_user = user
+                link_revision_article(self.story, self.revision, self.article_data)
+                self.assertIsNone(self.article.classified_by_user)
+                self.assertEqual(self.article.biassource, "test-decision-model")
+                self.assertIs(self.article.added_by_user, self.original_creator)
+
+    def test_failed_reclassification_preserves_attribution(self):
+        self.article.biascategory = "Neutral"
+        self.article.biassource = "previous-model"
+        self.article_data["reclassify"] = True
+        self.start_patch("find_existing_article").return_value = self.article
+        self.start_patch("classify_article").side_effect = RuntimeError("API unavailable")
+        with self.assertLogs("stories.services.story_manager", level="WARNING"):
+            self.article_data["bias_result"] = get_or_classify_article_bias(
+                self.article_data, reclassify=True
+            )
+
+        link_revision_article(self.story, self.revision, self.article_data)
+        self.article.save.assert_not_called()
+        self.assertEqual(self.article.biascategory, "Neutral")
+        self.assertEqual(self.article.biassource, "previous-model")
+        self.assertIs(self.article.classified_by_user, self.original_classifier)
+        self.assertIs(self.article.added_by_user, self.original_creator)
 
     def test_missing_classification_result(self):
         """Continue article linking without classification results"""

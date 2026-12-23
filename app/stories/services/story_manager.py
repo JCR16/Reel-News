@@ -22,7 +22,7 @@ from stories.services.article_manager import get_or_create_article
 import logging
 
 from stories.services.article_manager import find_existing_article
-from stories.services.bias_classifier import ArticleBias, classify_article
+from stories.services.bias_classifier import ClassifiedArticleBias, classify_article
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,9 @@ def create_story_revision(
     story: Story,
     headline: str,
     summary: str,
+    *,
+    created_by_user=None,
+    generation_model: str | None = None,
 ) -> StoryRevision:
     """
     Create a new revision of an existing Story.
@@ -81,6 +84,10 @@ def create_story_revision(
         datecreated=timezone.now(),
         headline=headline,
         summary=summary,
+        created_by_user=(
+            created_by_user if getattr(created_by_user, "is_authenticated", False) else None
+        ),
+        generation_model=generation_model,
     )
 
     # Update the Story to reference its newest revision.
@@ -115,6 +122,7 @@ def link_revision_article(
         link=article_data["link"],
         text=article_data["text"],
         publisher=publisher,
+        added_by_user=revision.created_by_user,
     )
 
     # Lock this Article while updating its stored text and
@@ -133,7 +141,9 @@ def link_revision_article(
         article.biascategory = bias_result.label
         article.biasconfidence = bias_result.confidence
         article.ispolitical = bias_result.is_political
-        article.biassource = "Reel News (Gemini)"
+        article.biassource = bias_result.classification_model
+        user = revision.created_by_user
+        article.classified_by_user = user if getattr(user, "is_authenticated", False) else None
         article.biasjustification = None
 
         # Update only the classification-related database fields
@@ -142,6 +152,7 @@ def link_revision_article(
             "biasconfidence",
             "ispolitical",
             "biassource",
+            "classified_by_user",
             "biasjustification",
         ])
 
@@ -169,7 +180,7 @@ def get_or_classify_article_bias(
     article_data: dict,
     reclassify: bool = False,
     feedback: str | None = None
-) -> ArticleBias | None:
+) -> ClassifiedArticleBias | None:
     """Classify new articles or reclassify existing articles when requested."""
 
     existing_article = find_existing_article(article_data["text"])
@@ -197,7 +208,7 @@ def get_or_classify_article_bias(
         )
         return None
 
-def generate_and_save_story(articles: list[dict]) -> Story:
+def generate_and_save_story(articles: list[dict], *, created_by_user=None) -> Story:
     """
     Generate a story using Gemini and save it to PostgreSQL.
     """
@@ -233,6 +244,8 @@ def generate_and_save_story(articles: list[dict]) -> Story:
             story,
             headline=generated["headline"],
             summary=generated["summary"],
+            created_by_user=created_by_user,
+            generation_model=generated["generation_model"],
         )
 
         # Create or reuse each Article and link it to this revision.
@@ -246,6 +259,8 @@ def generate_and_save_story(articles: list[dict]) -> Story:
 def generate_and_save_revision(
     story_id: int,
     articles: list[dict],
+    *,
+    created_by_user=None,
 ) -> StoryRevision:
     """
     Generate a new revision of an existing Story using
@@ -327,6 +342,8 @@ def generate_and_save_revision(
             story,
             headline=generated["headline"],
             summary=generated["summary"],
+            created_by_user=created_by_user,
+            generation_model=generated["generation_model"],
         )
 
         # Create or reuse each Article and link it to this revision.
@@ -341,7 +358,9 @@ def generate_and_save_revision(
     # Return the newly created revision.
     return revision
 
-def regenerate_rejected_revision( story_id: int, expected_revision_num: int ) -> StoryRevision:
+def regenerate_rejected_revision(
+    story_id: int, expected_revision_num: int, *, created_by_user=None
+) -> StoryRevision:
     """
     Regenerate a rejected revision using its original source articles,
     rejected headline/summary, and editorial feedback.
@@ -476,6 +495,8 @@ def regenerate_rejected_revision( story_id: int, expected_revision_num: int ) ->
             story,
             headline=generated["headline"],
             summary=generated["summary"],
+            created_by_user=created_by_user,
+            generation_model=generated["generation_model"],
         )
 
         for article_data in articles:
