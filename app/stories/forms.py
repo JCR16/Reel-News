@@ -242,7 +242,18 @@ class PublisherAdminForm(forms.ModelForm):
     class Meta:
         model = Publisher
         exclude = ("location",)
-        labels = {"region": "State / Province / Region"}
+        widgets = {
+            "logourl": AdminURLFieldWidget,
+            "landingpage": AdminURLFieldWidget,
+            # Bias sources may also be plain-text citations.
+            "biassource": AdminURLFieldWidget(attrs={"type": "text"}),
+        }
+        labels = {
+            "biassource": "Bias source",
+            "region": "State / Province / Region",
+            "logourl": "Logo URL",
+            "landingpage": "Landing page",
+        }
 
     class Media:
         suffix = "" if settings.DEBUG else ".min"
@@ -251,6 +262,7 @@ class PublisherAdminForm(forms.ModelForm):
                 "admin/css/vendor/select2/select2.min.css",
                 "admin/css/autocomplete.css",
                 "stories/css/publisher-country.css",
+                "stories/css/publisher-logo.css",
             ),
         }
         js = (
@@ -258,11 +270,18 @@ class PublisherAdminForm(forms.ModelForm):
             "admin/js/vendor/select2/select2.full.min.js",
             "admin/js/jquery.init.js",
             "stories/js/publisher-country.js",
+            "stories/js/publisher-logo.js",
         )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["name"].required = True
+        if "name" in self.fields:
+            self.fields["name"].required = True
+        if "logourl" in self.fields and "landingpage" in self.fields:
+            args = [self.instance.pk] if self.instance.pk is not None else []
+            self.fields["logourl"].widget.attrs["data-logo-lookup"] = reverse(
+                "admin:stories_publisher_find_logo", args=args
+            )
 
     def clean_name(self):
         name = self.cleaned_data["name"]
@@ -369,6 +388,9 @@ class StoryAdminForm(forms.ModelForm):
         model = Story
         fields = "__all__"
         labels = {"imageurl": "Image URL"}
+
+    class Media:
+        js = ("stories/js/story-image-preview.js",)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

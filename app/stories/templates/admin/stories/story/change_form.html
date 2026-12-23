@@ -9,6 +9,20 @@ Integration: Extends Django's admin templates (BSD-3-Clause), https://github.com
 {% block extrastyle %}
     {{ block.super }}
     <style>
+        #story_form .story-image-preview {
+            /* Scale the centered mobile feed crop to a phone-sized thumbnail. */
+            width: 60px;
+            max-width: 100%;
+            height: auto;
+            aspect-ratio: 390 / 844;
+            margin-inline-start: 8px;
+            vertical-align: middle;
+            object-fit: cover;
+            object-position: center;
+            border-radius: 6px;
+            background: var(--darkened-bg);
+        }
+
         /* Django's .collapse summary rule also reaches nested disclosures. */
         .field-published_revision_metadata .readonly details > summary {
             background: none;
