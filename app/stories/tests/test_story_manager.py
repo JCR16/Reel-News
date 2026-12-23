@@ -26,7 +26,7 @@ from stories.services.story_manager import (
     get_or_classify_article_bias,
 )
 
-from stories.services.bias_classifier import ArticleBias
+from stories.services.bias_classifier import ClassifiedArticleBias
 
 class StoryCreationTests(SimpleTestCase):
     """Story and Revision Creation"""
@@ -252,6 +252,7 @@ class ArticleLinkingTests(SimpleTestCase):
         self.revision.revisionnum = 2
 
         # Create the mock publisher and article.
+        self.revision.created_by_user = MagicMock(is_authenticated=True)
         self.publisher = MagicMock(spec=Publisher)
         self.publisher.pk = 5
 
@@ -323,6 +324,7 @@ class ArticleLinkingTests(SimpleTestCase):
             link="https://example.com/article",
             text="This is the original article text.",
             publisher=self.publisher,
+            added_by_user=self.revision.created_by_user,
         )
 
         # Verify that the article was locked.
@@ -477,6 +479,7 @@ class ArticleLinkingTests(SimpleTestCase):
             True,
         )
 
+        self.revision.created_by_user = None
         # Attach the individual mocks to a shared parent so
         # calls can be tracked across multiple components.
         operations = MagicMock()
@@ -518,6 +521,7 @@ class ArticleLinkingTests(SimpleTestCase):
                     link="https://example.com/article",
                     text="This is the original article text.",
                     publisher=self.publisher,
+                    added_by_user=None,
                 ),
                 call.lock_article(),
                 call.lock_article().get(pk=10),
@@ -557,7 +561,8 @@ class StoryGenerationTests(SimpleTestCase):
         ]
 
         # Simulate the structured article classification response.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -870,7 +875,8 @@ class RevisionGenerationTests(SimpleTestCase):
         ]
 
         # Simulate the structured article classification response.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -2085,7 +2091,8 @@ class ArticleBiasClassificationTests(SimpleTestCase):
         # Simulate an existing article and classification result.
         self.article = MagicMock()
 
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -2293,8 +2300,13 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.article = MagicMock()
         self.link = MagicMock()
 
+        self.revision.created_by_user = MagicMock(is_authenticated=True)
+        self.original_creator = self.article.added_by_user = MagicMock()
+        self.original_classifier = self.article.classified_by_user = MagicMock()
+
         # Define a new classification result.
-        self.bias_result = ArticleBias(
+        self.bias_result = ClassifiedArticleBias(
+            classification_model="test-decision-model",
             label="Center",
             confidence=0.85,
             is_political=True,
@@ -2352,8 +2364,10 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(
             self.article.biassource,
-            "Reel News (Gemini)",
+            "test-decision-model",
         )
+        self.assertIs(self.article.classified_by_user, self.revision.created_by_user)
+        self.assertIs(self.article.added_by_user, self.original_creator)
         self.assertIsNone(self.article.biasjustification)
 
         # Verify that only classification-related fields are saved.
@@ -2363,6 +2377,7 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
                 "biasconfidence",
                 "ispolitical",
                 "biassource",
+                "classified_by_user",
                 "biasjustification",
             ]
         )
@@ -2392,6 +2407,8 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertEqual(self.article.biasconfidence, 0.75)
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(self.article.biassource, "Manual")
+        self.assertIs(self.article.classified_by_user, self.original_classifier)
+        self.assertIs(self.article.added_by_user, self.original_creator)
         self.assertEqual(
             self.article.biasjustification,
             "Editorial assessment",
@@ -2426,8 +2443,10 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
         self.assertTrue(self.article.ispolitical)
         self.assertEqual(
             self.article.biassource,
-            "Reel News (Gemini)",
+            "test-decision-model",
         )
+        self.assertIs(self.article.classified_by_user, self.revision.created_by_user)
+        self.assertIs(self.article.added_by_user, self.original_creator)
 
         # Verify that outdated classification justification is removed.
         self.assertIsNone(self.article.biasjustification)
@@ -2439,9 +2458,40 @@ class ArticleBiasPersistenceTests(SimpleTestCase):
                 "biasconfidence",
                 "ispolitical",
                 "biassource",
+                "classified_by_user",
                 "biasjustification",
             ]
         )
+
+    def test_automated_reclassification_clears_previous_classifier(self):
+        self.article_data["reclassify"] = True
+        self.article.biascategory = "Right"
+        for user in (None, MagicMock(is_authenticated=False)):
+            with self.subTest(user=user):
+                self.article.classified_by_user = self.original_classifier
+                self.revision.created_by_user = user
+                link_revision_article(self.story, self.revision, self.article_data)
+                self.assertIsNone(self.article.classified_by_user)
+                self.assertEqual(self.article.biassource, "test-decision-model")
+                self.assertIs(self.article.added_by_user, self.original_creator)
+
+    def test_failed_reclassification_preserves_attribution(self):
+        self.article.biascategory = "Neutral"
+        self.article.biassource = "previous-model"
+        self.article_data["reclassify"] = True
+        self.start_patch("find_existing_article").return_value = self.article
+        self.start_patch("classify_article").side_effect = RuntimeError("API unavailable")
+        with self.assertLogs("stories.services.story_manager", level="WARNING"):
+            self.article_data["bias_result"] = get_or_classify_article_bias(
+                self.article_data, reclassify=True
+            )
+
+        link_revision_article(self.story, self.revision, self.article_data)
+        self.article.save.assert_not_called()
+        self.assertEqual(self.article.biascategory, "Neutral")
+        self.assertEqual(self.article.biassource, "previous-model")
+        self.assertIs(self.article.classified_by_user, self.original_classifier)
+        self.assertIs(self.article.added_by_user, self.original_creator)
 
     def test_missing_classification_result(self):
         """Continue article linking without classification results"""

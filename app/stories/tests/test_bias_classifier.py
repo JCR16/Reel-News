@@ -247,7 +247,7 @@ class ArticleClassificationTests(SimpleTestCase):
 
         feedback = "Distinguish quoted opinions from article framing."
 
-        classify_article(
+        result = classify_article(
             self.title,
             self.text,
             feedback=feedback,
@@ -255,6 +255,7 @@ class ArticleClassificationTests(SimpleTestCase):
 
         # Retrieve the article input sent to the mocked Gemini API.
         request = self.mock_create.call_args.kwargs
+        self.assertEqual(result.classification_model, request["model"])
         article_input = request["input"][0]["text"]
 
         # Verify that the original article content is preserved.
@@ -397,7 +398,7 @@ class ArticleClassificationTests(SimpleTestCase):
     def test_classification_request(self):
         """Submit the correct classification request to Gemini"""
 
-        classify_article(self.title, self.text)
+        result = classify_article(self.title, self.text)
 
         # Verify that the Gemini client uses the expected
         # API credentials and API version.
@@ -414,6 +415,7 @@ class ArticleClassificationTests(SimpleTestCase):
 
         # Verify the expected classification model and input type.
         self.assertEqual(request["model"], "gemini-decision-1")
+        self.assertEqual(result.classification_model, request["model"])
         self.assertEqual(len(request["input"]), 1)
         self.assertEqual(request["input"][0]["type"], "text")
 

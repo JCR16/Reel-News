@@ -191,6 +191,22 @@ class Article(models.Model):
         db_column="articleID",
         primary_key=True,
     )
+    added_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        db_column="addedByUserID",
+        related_name="added_articles",
+        blank=True,
+        null=True,
+    )
+    classified_by_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        db_column="classifiedByUserID",
+        related_name="classified_articles",
+        blank=True,
+        null=True,
+    )
     title = models.CharField(max_length=255, blank=True, null=True)
     link = models.TextField(blank=True, null=True)
     dateaccessed = models.DateTimeField(

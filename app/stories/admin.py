@@ -41,6 +41,7 @@ from .services.story_publication import (
 )
 
 from .forms import (
+    ArticleAdminForm,
     ArticleFormSet,
     PublisherAdminForm,
     RevisionRejectionForm,
@@ -86,6 +87,96 @@ class PublisherAdmin(admin.ModelAdmin):
     # Add a sidebar filter for political bias category.
     list_filter = ("biascategory",)
 
+class ArticleUserFilter(admin.SimpleListFilter):
+    def lookups(self, request, model_admin):
+        username = f"{self.parameter_name}__username"
+        users = model_admin.get_queryset(request).order_by(username).values_list(
+            f"{self.parameter_name}_id", username
+        ).distinct()
+        return [
+            (str(pk), name) if pk is not None else ("unknown", "Unknown")
+            for pk, name in users
+        ]
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+        if value == "unknown":
+            return queryset.filter(**{f"{self.parameter_name}__isnull": True})
+        try:
+            user_id = int(value)
+        except ValueError:
+            return queryset.none()
+        return queryset.filter(**{f"{self.parameter_name}_id": user_id})
+
+
+class AddedByUserFilter(ArticleUserFilter):
+    title = "Added by user"
+    parameter_name = "added_by_user"
+
+
+class ClassifiedByUserFilter(ArticleUserFilter):
+    title = "Classified by user"
+    parameter_name = "classified_by_user"
+
+
+class ArticleBiasFilter(admin.SimpleListFilter):
+    def lookups(self, request, model_admin):
+        values = model_admin.get_queryset(request).order_by(self.field).values_list(
+            self.field, flat=True
+        ).distinct()
+        # Keep literal stored labels separate from the combined NULL/blank choice.
+        choices = [(f"value:{value}", value) for value in values if value]
+        if len(choices) < len(values):
+            choices.append(("missing", self.empty_label))
+        return choices
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value is None:
+            return queryset
+        if value == "missing":
+            return queryset.filter(Q(**{f"{self.field}__isnull": True}) | Q(**{self.field: ""}))
+        return queryset.filter(**{self.field: value.removeprefix("value:")})
+
+
+class ArticleBiasSourceFilter(ArticleBiasFilter):
+    title = "Bias source"
+    parameter_name = "bias_source"
+    field = "biassource"
+    empty_label = "Unknown"
+
+
+class ArticleBiasCategoryFilter(ArticleBiasFilter):
+    title = "Bias category"
+    parameter_name = "bias_category"
+    field = "biascategory"
+    empty_label = "Unclassified"
+
+
+class ArticlePoliticalFilter(admin.SimpleListFilter):
+    title = "Is political"
+    parameter_name = "is_political"
+
+    def lookups(self, request, model_admin):
+        return [("yes", "Yes"), ("no", "No"), ("unknown", "Unknown")]
+
+    def queryset(self, request, queryset):
+        values = {"yes": True, "no": False, "unknown": None}
+        if self.value() not in values:
+            return queryset
+        return queryset.filter(ispolitical=values[self.value()])
+
+
+class ArticlePublisherFilter(admin.RelatedFieldListFilter):
+    template = "admin/stories/article/publisher_filter.html"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = "Publisher"
+
+
 @admin.register(Article)
 class ArticleAdmin(admin.ModelAdmin):
     """
@@ -104,15 +195,75 @@ class ArticleAdmin(admin.ModelAdmin):
     # Search by article title or publisher name.
     search_fields = ("title", "publisherid__name")
 
-    # Filter by publisher and publication/access dates.
+    # Keep attribution and classification filters alongside publisher and dates.
     list_filter = (
-        "publisherid",
+        ("publisherid", ArticlePublisherFilter),
         "datepublished",
         "dateaccessed",
+        AddedByUserFilter,
+        ClassifiedByUserFilter,
+        ArticleBiasSourceFilter,
+        ArticleBiasCategoryFilter,
+        ArticlePoliticalFilter,
     )
 
     # Search for publishers by name when adding an article.
     autocomplete_fields = ("publisherid",)
+    form = ArticleAdminForm
+    readonly_fields = (
+        "added_by_user", "classified_by_user", "biassource", "biasconfidence",
+        "hash", "aibiasscore", "bias_source", "bias_confidence", "ai_bias_score",
+    )
+
+    fieldsets = (
+        ("Article Information", {"fields": (
+            "title", "publisherid", "link", "hash",
+            "dateaccessed", "datepublished", "lastchecked", "added_by_user",
+        )}),
+        ("Classification", {
+            "fields": ("ispolitical", "biascategory", "biasjustification"),
+        }),
+        ("Classification Metadata", {
+            "classes": ("collapse",),
+            "fields": ("bias_source", "bias_confidence", "ai_bias_score", "classified_by_user"),
+        }),
+    )
+
+    class Media:
+        css = {"all": ("stories/css/article-admin.css",)}
+        js = ("stories/js/article-dates.js",)
+
+    @admin.display(description="Bias source")
+    def bias_source(self, obj):
+        return obj.biassource
+
+    @admin.display(description="Bias confidence")
+    def bias_confidence(self, obj):
+        return obj.biasconfidence
+
+    @admin.display(description="AI bias score")
+    def ai_bias_score(self, obj):
+        return obj.aibiasscore
+
+    def save_model(self, request, obj, form, change):
+        user = getattr(request, "user", None)
+        actor = user if getattr(user, "is_authenticated", False) else None
+        if not change:
+            obj.added_by_user = actor
+
+        if form is not None and form.classification_changed:
+            if obj.biascategory:
+                obj.biassource = "manual"
+                obj.classified_by_user = actor
+                obj.aibiasscore = None
+                obj.biasconfidence = None
+            elif "biascategory" in form.changed_data:
+                obj.biassource = None
+                obj.classified_by_user = None
+                obj.aibiasscore = None
+                obj.biasconfidence = None
+                obj.biasjustification = None
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Publisher", ordering="publisherid__name")
     def publisher_name(self, obj):

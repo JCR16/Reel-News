@@ -11,8 +11,40 @@ from unittest.mock import MagicMock, patch
 from django.contrib.admin import AdminSite, ModelAdmin
 from django.test import SimpleTestCase, RequestFactory
 
-from stories.admin import StoryAdmin
-from stories.models import Story
+from stories.admin import ArticleAdmin, StoryAdmin
+from stories.models import Article, Story
+
+
+class ArticleAdminAttributionTests(SimpleTestCase):
+    def setUp(self):
+        self.admin = ArticleAdmin(Article, AdminSite())
+        self.request = RequestFactory().post("/")
+        self.request.user = MagicMock(is_authenticated=True)
+
+    def test_direct_add_records_only_authenticated_creator(self):
+        user = self.request.user
+        for actor, expected in [(user, user), (None, None), (MagicMock(is_authenticated=False), None)]:
+            with self.subTest(actor=actor):
+                self.request.user = actor
+                article = MagicMock(spec=Article, classified_by_user=None)
+                self.admin.save_model(self.request, article, None, change=False)
+                self.assertIs(article.added_by_user, expected)
+                self.assertIsNone(article.classified_by_user)
+                article.save.assert_called_once_with()
+
+    def test_edit_preserves_existing_or_missing_creator(self):
+        for original in (None, MagicMock()):
+            with self.subTest(original=original):
+                article = MagicMock(spec=Article, added_by_user=original)
+                self.admin.save_model(self.request, article, None, change=True)
+                self.assertIs(article.added_by_user, original)
+                article.save.assert_called_once_with()
+
+    def test_attribution_fields_are_read_only_on_add_and_edit(self):
+        for obj in (None, Article(pk=1)):
+            fields = self.admin.get_readonly_fields(self.request, obj)
+            self.assertIn("added_by_user", fields)
+            self.assertIn("classified_by_user", fields)
 
 
 class StoryAdminFieldsetTests(SimpleTestCase):

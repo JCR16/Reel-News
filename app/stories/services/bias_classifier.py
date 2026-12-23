@@ -38,10 +38,17 @@ class ArticleBias(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     is_political: bool
 
+
+class ClassifiedArticleBias(ArticleBias):
+    """Validated classification with the model selected locally for the request."""
+
+    classification_model: str
+
+
 def classify_article(title: str,
                      text: str,
                      feedback: str | None = None
-) -> ArticleBias:
+) -> ClassifiedArticleBias:
     """Determine article context, framing label, and confidence score."""
 
     # Require article body text before making an API call
@@ -69,8 +76,9 @@ def classify_article(title: str,
         )
 
     # Evaluate all classification questions in a single API request
+    classification_model = "gemini-decision-1"
     response = client.decisions.create(
-        model="gemini-decision-1",
+        model=classification_model,
         input=[
             {
                 "type": "text",
@@ -105,8 +113,9 @@ def classify_article(title: str,
         result = response.answers["nonpolitical_framing"]
 
     # Validate and return classification results
-    return ArticleBias(
+    return ClassifiedArticleBias(
         label=result.choice,
         confidence=result.confidence,
-        is_political=is_political
+        is_political=is_political,
+        classification_model=classification_model,
     )
