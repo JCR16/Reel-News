@@ -575,6 +575,11 @@ html.saved-stories-document {
     width: 100%;
     border-inline: 0;
   }
+
+  .article-headline h1 {
+    font-size: clamp(20px, min(6.67vw, 4vh), 27px);
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (max-width: 360px) {
@@ -582,7 +587,7 @@ html.saved-stories-document {
     padding: clamp(28px, 6vh, 48px) 16px 0;
   }
 
-  .article-text h1 {
+  .article-text > h1 {
     font-size: clamp(22px, min(8vw, 5vh), 36px);
   }
 }
