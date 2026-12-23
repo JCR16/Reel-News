@@ -197,6 +197,13 @@ def story_detail(request, story_id, revision_num=None):
         "articleid_id",
     )
 
+    # Tags belong to the story across all published versions. Fetch names in one join.
+    names = story.tag_links.values_list("tagid__name", flat=True)
+    tags = sorted(
+        (name.strip() for name in names if name and name.strip()),
+        key=lambda name: (name.casefold(), name),
+    )
+
     # Only authenticated users can bookmark stories.
     can_bookmark = request.user.is_authenticated
 
@@ -208,6 +215,7 @@ def story_detail(request, story_id, revision_num=None):
 
     return render(request, "stories/detail.html", {
         "story": story,
+        "tags": tags,
         "revision": revision,
         "sources": sources,
         "is_historical": is_historical,

@@ -8,6 +8,7 @@ from django.contrib.admin import helpers
 from .models import Publisher, Article, Story, StoryRevision, RevisionArticle, Tag, StoryTag
 
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
 from django.urls import path, reverse
 from django.utils.html import format_html_join, format_html
 from django.utils.safestring import mark_safe
@@ -866,6 +867,10 @@ class StoryAdmin(admin.ModelAdmin):
 
         return revision.summary if revision else "No revision available"
 
+    @staticmethod
+    def _manage_article_button(article):
+        return render_to_string("admin/stories/_manage_article.html", {"article": article})
+
     @admin.display(description="Current Source Articles")
     def current_sources(self, obj):
         """
@@ -896,6 +901,7 @@ class StoryAdmin(admin.ModelAdmin):
                 article.title or "Untitled article",
                 publisher_name,
                 article.biascategory or "Not rated",
+                self._manage_article_button(article),
             ))
 
         if not sources:
@@ -904,7 +910,7 @@ class StoryAdmin(admin.ModelAdmin):
         # Generate a clickable link for each article.
         return format_html_join(
             "",
-            '<div><a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {} - {}</div>',
+            '<div><a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {} - {} {}</div>',
             sources,
         )
 
@@ -1835,7 +1841,7 @@ class StoryAdmin(admin.ModelAdmin):
         # Build clickable article links with their publisher names.
         articles = [
             format_html(
-                '<a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {}',
+                '<a href="{}" target="_blank" rel="noopener noreferrer">{}</a> — {} {}',
                 link.articleid.link,
                 link.articleid.title,
                 (
@@ -1843,6 +1849,7 @@ class StoryAdmin(admin.ModelAdmin):
                     if link.articleid.publisherid
                     else "Unknown Publisher"
                 ),
+                self._manage_article_button(link.articleid),
             )
             for link in links
         ]

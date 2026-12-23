@@ -6,11 +6,12 @@ from datetime import datetime
 
 from django.conf import settings
 from django.test import SimpleTestCase, RequestFactory, override_settings
-from unittest.mock import ANY, patch, MagicMock, call
+from unittest.mock import ANY, patch, MagicMock, NonCallableMagicMock, call
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth import get_user_model
 from django.db import OperationalError
 from django.http import Http404
+from django.template.loader import render_to_string
 from django.urls import reverse, resolve
 from django.utils.functional import SimpleLazyObject
 
@@ -749,6 +750,7 @@ class ExpandedFeedViewTests(SimpleTestCase):
 
 
 
+@override_settings(STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
 class StoryDetailViewTests(SimpleTestCase):
     """Story Detail Views"""
 
@@ -772,14 +774,16 @@ class StoryDetailViewTests(SimpleTestCase):
         self.mock_is_bookmarked.return_value = False
 
         # Create a mock published story.
-        self.story = MagicMock(spec=Story)
+        self.story = NonCallableMagicMock(spec=Story)
         self.story.storyid = 10
         self.story.status = "Published"
         self.story.currentrevisionnum = 1
         self.story.publishedrevisionnum = 1
 
+        self.story.tag_links.values_list.return_value = []
+
         # Create the corresponding published revision.
-        self.revision = MagicMock(spec=StoryRevision)
+        self.revision = NonCallableMagicMock(spec=StoryRevision)
         self.revision.revisionnum = 1
         self.revision.status = "Published"
         self.revision.headline = "Test headline"
@@ -886,6 +890,45 @@ class StoryDetailViewTests(SimpleTestCase):
     # Story Detail Rendering Tests
     # ---------------------------------------------------------
 
+    def render_detail_with_tags(self, names, revision_num=None):
+        self.story.imageurl = None
+        self.story.tag_links.values_list.return_value = names
+        self.revision.datecreated = None
+        story_detail(self.create_request(), story_id=10, revision_num=revision_num)
+        self.story.tag_links.values_list.assert_called_once_with("tagid__name", flat=True)
+        _, template, context = self.mock_render.call_args.args
+        return render_to_string(template, context)
+
+    def test_topics_are_sorted_trimmed_and_noninteractive(self):
+        html = self.render_detail_with_tags(["World", "", " arts & culture ", None, "Health", "  "])
+        self.assertInHTML(
+            '<ul class="story-topics" aria-label="Story topics">'
+            '<li>arts &amp; culture</li><li>Health</li><li>World</li></ul>',
+            html,
+        )
+        self.assertLess(html.index('class="story-meta"'), html.index('class="story-topics"'))
+        self.assertLess(html.index('class="story-topics"'), html.index('class="story-actions"'))
+
+    def test_no_topics_row_without_named_tags(self):
+        for names in ([], [None, "", " \t "]):
+            with self.subTest(names=names):
+                self.mock_get_object.side_effect = [self.story, self.revision]
+                self.story.tag_links.values_list.reset_mock()
+                self.assertNotIn('class="story-topics"', self.render_detail_with_tags(names))
+
+    def test_historical_version_displays_story_topics(self):
+        self.story.currentrevisionnum = 4
+        self.story.publishedrevisionnum = self.revision.revisionnum = 3
+        older = StoryRevision(revisionnum=1, status="Published", headline="Earlier version")
+        self.mock_get_object.side_effect = [self.story, self.revision, older]
+        html = self.render_detail_with_tags(["World", "Health"], revision_num=1)
+        self.assert_revision_lookup(revision_num=1)
+        self.assertIn("Viewing a previous version", html)
+        self.assertInHTML(
+            '<ul class="story-topics" aria-label="Story topics"><li>Health</li><li>World</li></ul>',
+            html,
+        )
+
     def test_story_detail_success(self):
         """Render a published story and its published revision"""
 
@@ -905,6 +948,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "tags": [],
                 "is_historical": False,
                 "version_num": 1,
                 "latest_version_num": 1,
@@ -937,6 +981,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "tags": [],
                 "is_historical": False,
                 "version_num": 1,
                 "latest_version_num": 1,
@@ -1036,6 +1081,7 @@ class StoryDetailViewTests(SimpleTestCase):
                         "story": self.story,
                         "revision": self.revision,
                         "sources": [],
+                        "tags": [],
                         "is_historical": False,
                         "version_num": 1,
                         "latest_version_num": 1,
@@ -1130,6 +1176,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": sources,
+                "tags": [],
                 "is_historical": False,
                 "version_num": 1,
                 "latest_version_num": 1,
@@ -1294,6 +1341,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": historical_revision,
                 "sources": sources,
+                "tags": [],
                 "is_historical": True,
                 "version_num": 2,
                 "latest_version_num": 3,

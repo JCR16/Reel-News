@@ -238,6 +238,12 @@ body.detail-page {
   list-style: none;
 }
 
+@media (min-width: 601px) {
+  .source-list {
+    --source-card-width: min(280px, 82%);
+  }
+}
+
 .source-list.is-expanded {
   grid-auto-flow: row;
   grid-template-columns: repeat(auto-fill, var(--source-card-width));
@@ -254,7 +260,8 @@ body.detail-page {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: 150px;
+  /* Reserve four headline lines even with both location and publication date. */
+  height: 172px;
   padding: 12px;
   border: 1px solid #3b4657;
   border-radius: 12px;
@@ -269,11 +276,47 @@ body.detail-page {
 
 .source-card-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 8px;
   line-height: 1.2;
   color: #b5c3d5;
+}
+
+.source-logo-tile {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #2b3b50;
+  color: #b5c3d5;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.source-card-header:has(.source-location) .source-logo-tile {
+  grid-row: 1 / span 2;
+}
+
+@media (max-width: 600px) {
+  .source-logo-tile {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+}
+
+.source-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.source-logo:not([hidden]) + .source-initial {
+  display: none;
 }
 
 .source-publisher,
@@ -289,14 +332,25 @@ body.detail-page {
   font-weight: 700;
 }
 
-.source-location {
-  grid-column: 1 / -1;
+.source-location,
+.source-date {
   display: flex;
   align-items: center;
   gap: 4px;
   color: #8c9bb0;
   font-size: 11px;
   font-weight: 400;
+  line-height: 1.2;
+}
+
+.source-date {
+  margin-top: auto;
+  white-space: nowrap;
+}
+
+.source-location {
+  grid-column: 2 / -1;
+  min-width: 0;
 }
 
 .source-location svg {
@@ -446,6 +500,32 @@ body.detail-page {
   margin-block: 12px 14px;
   color: #c8d4e1;
   line-height: 20px;
+}
+
+.story-overview .story-meta > span:has(> svg) {
+  color: #A8BFD3;
+}
+
+.story-overview .story-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.story-topics > li {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #263c53;
+  color: #bdd4eb;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .story-actions .history-button {
