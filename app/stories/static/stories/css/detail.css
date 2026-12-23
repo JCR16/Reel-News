@@ -448,6 +448,10 @@ body.detail-page {
   line-height: 20px;
 }
 
+.story-overview .story-meta > span:has(> svg) {
+  color: #A8BFD3;
+}
+
 .story-overview .story-topics {
   display: flex;
   flex-wrap: wrap;
