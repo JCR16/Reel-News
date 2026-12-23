@@ -46,6 +46,21 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
 
         </nav>
 
+        {% if story.status == "Archived" %}
+        <div class="historical-notice">
+            <strong>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="5" rx="1.5" />
+                    <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" />
+                </svg>
+                Archived story
+            </strong>
+            <p>This story has been archived and may no longer receive updates. Its published content and sources remain available.</p>
+        </div>
+        {% endif %}
+
         <!-- Notify the user when viewing an older published revision. -->
         {% if is_historical %}
         <div class="historical-notice">
