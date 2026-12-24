@@ -102,6 +102,10 @@ class PublisherAdmin(admin.ModelAdmin):
     Customize how publishers appear in Django Admin.
     """
     form = PublisherAdminForm
+    fields = (
+        "name", "city", "region", "country",
+        "landingpage", "logourl", "biascategory", "biassource",
+    )
 
     # Display these columns in the publisher list.
     list_display = ("publisherid", "name", "biascategory", "formatted_location", "has_logo")

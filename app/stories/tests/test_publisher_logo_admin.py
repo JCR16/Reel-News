@@ -35,6 +35,15 @@ class PublisherLogoAdminTests(SimpleTestCase):
         self.addCleanup(discovery.stop)
         self.discover.return_value = LogoResult(url="https://cdn.example/favicon.png")
 
+    def test_add_and_change_field_order(self):
+        for obj in (None, Publisher(pk=1)):
+            with self.subTest(change=obj is not None):
+                form = self.admin.get_form(self.request, obj, change=obj is not None)
+                self.assertEqual(list(form.base_fields), [
+                    "name", "city", "region", "country",
+                    "landingpage", "logourl", "biascategory", "biassource",
+                ])
+
     def create(self, pk, **fields):
         fields.setdefault("landingpage", f"https://news{pk}.example/")
         return self.publishers.create(pk=pk, name=f"Publisher {pk}", **fields)
