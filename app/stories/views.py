@@ -14,6 +14,39 @@ from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 
+SAVED_SORTS = {
+    "saved": ("Date saved", "saved_date", "Newest", "Oldest"),
+    "updated": ("Last updated", "revision_date", "Newest", "Oldest"),
+    "headline": ("Headline", "headline", "Z–A", "A–Z"),
+    "sources": ("Source count", "source_count", "Most", "Fewest"),
+}
+
+
+def _sort_saved(stories, query):
+    sort = query.get("sort", "saved")
+    direction = query.get("direction", "asc" if sort == "headline" else "desc")
+    if sort not in SAVED_SORTS or direction not in ("asc", "desc"):
+        sort, direction = "saved", "desc"
+    label, field, descending, ascending = SAVED_SORTS[sort]
+
+    reverse = direction == "desc"
+
+    def sort_key(story):
+        item = story[field]
+        if field == "headline":
+            item = (item or "").strip().casefold() or None
+        missing = item is None
+        return (not missing if reverse else missing, item)
+
+    # Stable passes keep ties in ID order and missing values last in either direction.
+    stories.sort(key=lambda story: story["id"])
+    stories.sort(key=sort_key, reverse=reverse)
+    return {
+        "options": SAVED_SORTS, "key": sort, "direction": direction,
+        "label": label, "order": descending if reverse else ascending,
+    }
+
+
 def feed(request):
     saved_only = request.GET.get("filter") == "saved"
     try:
@@ -26,6 +59,7 @@ def feed(request):
     context = {"stories": stories}
     if saved_only:
         context["saved_only"] = True
+        context["sorting"] = _sort_saved(stories, request.GET)
     return render(request, "stories/feed.html", context)
 
 

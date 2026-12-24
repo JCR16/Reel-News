@@ -59,6 +59,67 @@ html.saved-stories-document {
   letter-spacing: normal;
 }
 
+.saved-sort {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px auto;
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+
+.saved-sort summary,
+.saved-sort-options {
+  background: #1b2332;
+  border: 1px solid #39475b;
+  border-radius: 12px;
+}
+
+.saved-sort summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.saved-sort summary::-webkit-details-marker { display: none; }
+.saved-sort summary :is(svg, span) { color: #aec4d6; }
+.saved-sort[open] summary svg:last-child { transform: rotate(180deg); }
+
+.saved-sort-options {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(294px, 100vw - 56px);
+  padding: 6px;
+  box-shadow: 0 8px 24px #0005;
+}
+
+.saved-sort-options > div {
+  display: grid;
+  grid-template-columns: 1fr 64px 64px;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0 2px 6px;
+}
+
+.saved-sort strong { font-weight: 500; }
+.saved-sort a {
+  padding: 12px 0;
+  text-align: center;
+  text-decoration: none;
+  color: #b5c6d9;
+  border-radius: 8px;
+}
+.saved-sort :is(summary, a):hover { background: #29384b; }
+.saved-sort a[aria-current] { color: white; background: #305572; }
+.saved-sort :focus-visible { outline: 2px solid #75b6ff; outline-offset: 1px; }
+
 .saved-stories-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

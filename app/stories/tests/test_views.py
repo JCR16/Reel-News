@@ -16,9 +16,47 @@ from django.urls import reverse, resolve
 from django.utils.functional import SimpleLazyObject
 
 from stories.models import Story, StoryRevision
-from stories.views import feed, story_detail, story_history
+from stories.views import _sort_saved, feed, story_detail, story_history
 
 User = get_user_model()
+
+
+class SavedSortTests(SimpleTestCase):
+    def test_sort_orders_nulls_and_ties(self):
+        early, late = datetime(2026, 1, 1), datetime(2026, 2, 1)
+        rows = [
+            dict(id=3, headline="apple", saved_date=late, revision_date=early, source_count=0),
+            dict(id=2, headline="Banana", saved_date=early, revision_date=late, source_count=3),
+            dict(id=1, headline="APPLE", saved_date=late, revision_date=early, source_count=0),
+            dict(id=4, headline=None, saved_date=None, revision_date=None, source_count=1),
+        ]
+        for key, asc, desc in (
+            ("saved", [2, 1, 3, 4], [1, 3, 2, 4]),
+            ("updated", [1, 3, 2, 4], [2, 1, 3, 4]),
+            ("headline", [1, 3, 2, 4], [2, 1, 3, 4]),
+            ("sources", [1, 3, 4, 2], [2, 4, 1, 3]),
+        ):
+            for direction, expected in (("asc", asc), ("desc", desc)):
+                with self.subTest(key=key, direction=direction):
+                    _sort_saved(rows, {"sort": key, "direction": direction})
+                    self.assertEqual([row["id"] for row in rows], expected)
+        for params in ({}, {"sort": "private", "direction": "asc"}, {"sort": "sources", "direction": "bad"}):
+            _sort_saved(rows, params)
+            self.assertEqual([row["id"] for row in rows], [1, 3, 2, 4])
+
+    def test_links_keep_saved_and_repeated_parameters(self):
+        request = RequestFactory().get("/?filter=saved&sort=headline&tag=a&tag=b")
+        html = render_to_string("stories/_saved_stories.html", {
+            "sorting": _sort_saved([], request.GET), "stories": [{"id": 1}],
+        }, request=request)
+        self.assertIn("Headline <span>· A–Z</span>", html)
+        self.assertIn("filter=saved&amp;sort=updated&amp;tag=a&amp;tag=b&amp;direction=desc", html)
+        self.assertEqual(html.count('aria-current="true"'), 1)
+
+    def test_saved_sort_requires_login(self):
+        request = RequestFactory().get("/?filter=saved&sort=sources")
+        request.user = AnonymousUser()
+        self.assertEqual(feed(request).status_code, 302)
 
 
 
@@ -267,6 +305,20 @@ class ExpandedFeedViewTests(SimpleTestCase):
     def get_rendered_stories(self):
         context = self.mock_render.call_args.args[2]
         return context["stories"]
+
+    def test_saved_sort_uses_only_bookmarked_published_revisions(self):
+        request = self.factory.get("/?filter=saved&sort=sources&direction=desc")
+        request.user = self.user
+        stories = [self.create_story(10), self.create_story(20, status="Archived"), self.create_story(30)]
+        self.mock_get_bookmarks.return_value = [MagicMock(storyid=s, datecreated=None) for s in stories]
+        popular = self.create_revision("Archived", "Summary")
+        popular.source_count = 3
+        self.configure_feed([], [self.create_revision("Current", "Summary"), popular, None])
+        feed(request)
+        self.assertEqual([item["id"] for item in self.get_rendered_stories()], [20, 10])
+        for story in stories:
+            self.mock_filter.assert_any_call(storyid_id=story.storyid,
+                                             revisionnum=story.publishedrevisionnum, status="Published")
 
     def test_saved_feed_uses_the_users_bookmarks_in_bookmark_order(self):
         request = self.factory.get("/?filter=saved")

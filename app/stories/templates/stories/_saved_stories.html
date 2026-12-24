@@ -5,6 +5,32 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
 {% endcomment %}<main class="saved-stories" aria-labelledby="saved-stories-title">
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
     <h1 id="saved-stories-title">Saved Stories</h1>
+    {% if stories and sorting %}
+    <details class="saved-sort">
+        <summary aria-label="Sort saved stories by {{ sorting.label }}, {{ sorting.order }}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 4v16m-3-3 3 3 3-3M10 5h12M10 10h8M10 15h4"/>
+            </svg>
+            {{ sorting.label }} <span>· {{ sorting.order }}</span>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </summary>
+        <div class="saved-sort-options">
+            {% for key, option in sorting.options.items %}
+                <div role="group" aria-label="{{ option.0 }}">
+                    <strong>{{ option.0 }}</strong>
+                    <a href="{% querystring filter='saved' sort=key direction='asc' %}"
+                       aria-label="{{ option.0 }}, {{ option.3 }}"
+                       {% if sorting.key == key and sorting.direction == 'asc' %}aria-current="true"{% endif %}>{{ option.3 }}</a>
+                    <a href="{% querystring filter='saved' sort=key direction='desc' %}"
+                       aria-label="{{ option.0 }}, {{ option.2 }}"
+                       {% if sorting.key == key and sorting.direction == 'desc' %}aria-current="true"{% endif %}>{{ option.2 }}</a>
+                </div>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
     <div class="saved-stories-grid">
         {% for story in stories %}
             <article class="saved-stories-card">

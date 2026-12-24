@@ -42,7 +42,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
 <body{% if saved_only %} class="saved-stories-page"{% endif %}>
     {% if saved_only %}
-        {% include "stories/_saved_stories.html" with stories=stories only %}
+        {% include "stories/_saved_stories.html" with stories=stories sorting=sorting request=request only %}
     {% else %}
     <section id="center">
         <div class="feed">
