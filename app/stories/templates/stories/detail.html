@@ -46,7 +46,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         <nav class="detail-navigation" aria-label="Story navigation">
 
             {% if request.GET.from == "saved" %}
-                <a class="back-link" href="{% url 'feed' %}?filter=saved">&larr; Back to Saved Stories</a>
+                <a class="back-link" href="{% url 'feed' %}?filter=saved" data-saved-return="{{ user.pk }}">&larr; Back to Saved Stories</a>
             {% else %}
                 <a class="back-link" id="back-to-feed" data-feed-return
                    href="{% url 'feed' %}">&larr; Back to Feed</a>

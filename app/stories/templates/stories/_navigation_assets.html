@@ -5,3 +5,6 @@
 <link rel="stylesheet" href="{% static 'stories/css/navigation.css' %}">
 <script src="{% static 'stories/js/feed-session.js' %}" defer></script>
 <script src="{% static 'stories/js/navigation.js' %}" defer></script>
+{% if not feed_unavailable and user.is_authenticated %}
+<script src="{% static 'stories/js/saved-search.js' %}" defer></script>
+{% endif %}

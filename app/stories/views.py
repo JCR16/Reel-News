@@ -11,6 +11,7 @@ from django.http import Http404
 from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
+from .services.saved_search import SCOPES, published_bookmark_revisions, saved_scope, search_saved_stories
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 
@@ -53,12 +54,18 @@ def feed(request):
         if saved_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         stories = _load_feed_stories(request, saved_only=saved_only)
+        query = request.GET.get("q", "").strip() if saved_only else ""
+        total = get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count() if query else len(stories)
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
     context = {"stories": stories}
     if saved_only:
         context["saved_only"] = True
+        context["search_query"] = query
+        scope = saved_scope(request.GET)
+        context["search_scope"] = {"key": scope, "selected": SCOPES[scope], "options": SCOPES}
+        context["saved_total"] = total
         context["sorting"] = _sort_saved(stories, request.GET)
     return render(request, "stories/feed.html", context)
 
@@ -76,9 +83,13 @@ def _load_feed_stories(request, *, saved_only=False):
     if saved_only:
         # The bookmark service includes publicly accessible archived stories
         # and orders bookmarks from newest to oldest.
+        bookmarks = get_bookmarks(request.user)
+        query = request.GET.get("q", "").strip()
+        if query:
+            bookmarks = search_saved_stories(bookmarks, query, saved_scope(request.GET))
         story_entries = (
             (bookmark.storyid, bookmark.datecreated)
-            for bookmark in get_bookmarks(request.user)
+            for bookmark in bookmarks
         )
     else:
         stories = Story.objects.filter(
