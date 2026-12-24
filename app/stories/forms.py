@@ -369,11 +369,6 @@ class TagAdminForm(forms.ModelForm):
         return name
 
 
-class StoryTagChoices(forms.ModelMultipleChoiceField):
-    def label_from_instance(self, obj):
-        return f"{obj.get_type_display()} — {obj}"
-
-
 class StoryAdminForm(forms.ModelForm):
     """
     Add an editable review feedback field to the Story Admin form.
@@ -408,14 +403,17 @@ class StoryAdminForm(forms.ModelForm):
         help_text="Feedback used when regenerating a rejected revision.",
     )
 
-    # Allow administrators to assign multiple tags to a story.
-    # The available choices come from the Tag table.
-    tags = StoryTagChoices(
-        queryset=Tag.objects.order_by("-type", "name"),
+    topics = forms.ModelMultipleChoiceField(
+        queryset=Tag.objects.filter(type=Tag.Type.TOPIC).order_by("name"),
+        widget=forms.SelectMultiple(attrs={"size": 5}),
+        required=False,
+        help_text="Hold Ctrl (or Cmd on Mac) to select multiple topics.",
+    )
+    tags = forms.ModelMultipleChoiceField(
+        queryset=Tag.objects.filter(type=Tag.Type.TAG).order_by("name"),
         widget=forms.SelectMultiple(attrs={"size": 8}),
         required=False,
-        label="Topics and tags",
-        help_text="Hold Ctrl (or Cmd on Mac) to select multiple topics and tags.",
+        help_text="Hold Ctrl (or Cmd on Mac) to select multiple tags.",
     )
 
     class Meta:
@@ -450,11 +448,11 @@ class StoryAdminForm(forms.ModelForm):
                     for name in self.attribution_fields:
                         self.data[self.add_prefix(name)] = ""
 
-        # Preselect the tags already associated with this story.
-        if self.instance.pk and "tags" in self.fields:
-            self.fields["tags"].initial = Tag.objects.filter(
-                story_links__storyid=self.instance
-            )
+        if self.instance.pk:
+            for name in ("topics", "tags"):
+                if name in self.fields:
+                    field = self.fields[name]
+                    field.initial = field.queryset.filter(story_links__storyid=self.instance)
 
         # Record the revision number when opening an editable form.
         if self.instance.pk and "editing_revision" in self.fields:

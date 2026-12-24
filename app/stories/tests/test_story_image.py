@@ -62,6 +62,7 @@ class StoryImageTests(SimpleTestCase):
         self.assertEqual([name for name, _ in sections[:2]], ["Story Information", "Story Image"])
         self.assertNotIn("imageurl", sections[0][1]["fields"])
         self.assertEqual(sections[1][1]["fields"], ["imageurl", *StoryAdminForm.attribution_fields])
+        self.assertNotIn("Story Image Credits", dict(sections))
         self.assertIn("confirm_attribution", dict(admin.fieldsets)["Story Image"]["fields"])
 
     def submit(self, **data):

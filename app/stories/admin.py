@@ -696,16 +696,13 @@ class StoryAdmin(admin.ModelAdmin):
         ),
         (
             "Story Image",
-            {"fields": (
-                "imageurl", "imagecredit", "imagesource", "imagesourceurl", "imagelicense",
-                "confirm_attribution",
-            )},
+            {"fields": ("imageurl", "confirm_attribution", *StoryAdminForm.attribution_fields)},
         ),
         (
             "Story Topics and Tags",
             {
                 "classes": ["collapse"],
-                "fields": ("tags",),
+                "fields": ("topics", "tags"),
                 "description": "Assign broad topics and specific tags to this story.",
             },
         ),
@@ -2142,9 +2139,9 @@ class StoryAdmin(admin.ModelAdmin):
         # Allow Django Admin to save its normal related objects first.
         super().save_related(request, form, formsets, change)
 
-        # Get the IDs of all tags selected in the form.
+        # Both selectors use the same story_tag relationship.
         selected_tag_ids = {
-            tag.pk for tag in form.cleaned_data["tags"]
+            tag.pk for name in ("topics", "tags") for tag in form.cleaned_data[name]
         }
 
         # Get the IDs of tags currently assigned to this story.

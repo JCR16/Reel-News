@@ -1,6 +1,19 @@
 "use strict";
 
 document.addEventListener("DOMContentLoaded", () => {
+    // Group Django's existing rows, including read-only fields and validation errors.
+    const names = ["imagecredit", "imagesource", "imagesourceurl", "imagelicense"];
+    const rows = names.map(name => document.querySelector(`#story_form .form-row.field-${name}`));
+    if (rows.every(Boolean)) {
+        const credits = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.className = "form-row";
+        summary.textContent = "Story Image Credits";
+        credits.open = rows.some(row => row.querySelector(".errors"));
+        rows[0].before(credits);
+        credits.append(summary, ...rows);
+    }
+
     const field = document.querySelector("#story_form input[name=imageurl]");
     if (!field) return;
 
@@ -32,7 +45,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const confirm = form.elements.confirm_attribution;
     if (!confirm) return;
     const saved = JSON.parse(field.dataset.savedImage);
-    const names = ["imagecredit", "imagesource", "imagesourceurl", "imagelicense"];
     const value = name => form.elements[name].value.trim();
     const confirmation = confirm.closest(".form-row");
     const caption = document.createElement("div");
