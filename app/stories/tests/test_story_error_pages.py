@@ -37,6 +37,16 @@ class PublicStoryTestCase(SimpleTestCase):
         self.revisions = StoryRevision.objects.using(alias)
 
 
+class StoryImageAttributionTests(PublicStoryTestCase):
+    def test_omitted_attribution_stays_null_when_creating_a_revision(self):
+        story = self.stories.create(imageurl="https://example.com/photo.jpg")
+        self.revisions.create(storyid_id=story.pk, revisionnum=1)
+        story = self.stories.get(pk=story.pk)
+        self.assertEqual(story.imageurl, "https://example.com/photo.jpg")
+        for name in ("imagecredit", "imagesource", "imagesourceurl", "imagelicense"):
+            self.assertIsNone(getattr(story, name))
+
+
 class StoryErrorPageTests(PublicStoryTestCase):
     def unavailable(self, url):
         response = self.client.get(url)

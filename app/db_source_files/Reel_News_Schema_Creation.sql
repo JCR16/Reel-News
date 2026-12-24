@@ -63,7 +63,11 @@ CREATE TABLE story (
     "currentRevisionNum" INT,
     "dateCreated" TIMESTAMP,
     "dateModified" TIMESTAMP,
-    status VARCHAR(30)
+    status VARCHAR(30),
+    "imageCredit" VARCHAR(255),
+    "imageSource" VARCHAR(100),
+    "imageSourceURL" TEXT, -- Original image webpage
+    "imageLicense" VARCHAR(100)
 );
 
 -- 7. STORY_REVISION

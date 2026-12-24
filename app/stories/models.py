@@ -44,6 +44,15 @@ class Story(models.Model):
         null=True
     )
 
+    # Credit line for the image creator or rights holder.
+    imagecredit = models.CharField(max_length=255, db_column="imageCredit", blank=True, null=True)
+    # Name of the provider that supplied the story image.
+    imagesource = models.CharField(max_length=100, db_column="imageSource", blank=True, null=True)
+    # Original webpage hosting the image. The direct asset URL belongs in imageurl.
+    imagesourceurl = models.TextField(db_column="imageSourceURL", blank=True, null=True)
+    # License under which the image is used.
+    imagelicense = models.CharField(max_length=100, db_column="imageLicense", blank=True, null=True)
+
     def __str__(self):
         """
         Display the story's ID and current revision headline.

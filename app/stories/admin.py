@@ -683,12 +683,18 @@ class StoryAdmin(admin.ModelAdmin):
             {
                 "fields": [
                     "status",
-                    "imageurl",
                     "story_creator",
                     "datecreated",
                     "datemodified",
                 ],
             },
+        ),
+        (
+            "Story Image",
+            {"fields": (
+                "imageurl", "imagecredit", "imagesource", "imagesourceurl", "imagelicense",
+                "confirm_attribution",
+            )},
         ),
         (
             "Story Tags",
@@ -2033,6 +2039,9 @@ class StoryAdmin(admin.ModelAdmin):
             # Copy the fieldset options so we don't modify the
             # original fieldsets shared across Admin requests.
             options = options.copy()
+
+            if name == "Story Image" and not self.has_change_permission(request, obj):
+                options["fields"] = [field for field in options["fields"] if field != "confirm_attribution"]
 
             if name == "Current Revision":
                 fields = list(options["fields"])

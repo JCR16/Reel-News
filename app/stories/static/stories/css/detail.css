@@ -74,6 +74,10 @@ body.detail-page {
   color: #4496fb;
 }
 
+.story-image-frame {
+  position: relative;
+}
+
 .story-image {
   display: block;
   width: 100%;
@@ -81,6 +85,47 @@ body.detail-page {
   object-fit: cover;
   border: 3px solid rgba(255, 255, 255, 0.6);
   border-radius: 8px;
+}
+
+.story-image-credit {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: rgba(8, 15, 23, 0.84);
+  text-align: right;
+  font-size: 12px;
+  letter-spacing: normal;
+  line-height: 1.5;
+  color: #e2eaf2;
+  overflow-wrap: anywhere;
+}
+
+.story-image-credit a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.story-image-credit .credit-provider {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.story-image-credit a:is(:hover, :focus-visible) {
+  color: white;
+}
+
+.story-image-credit svg {
+  vertical-align: -2px;
+}
+
+.story-image-license {
+  color: #9cb2ca;
+  font-size: 12px;
 }
 
 .story-meta,

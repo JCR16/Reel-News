@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from django import forms
 from django.conf import settings
 from django.contrib.admin.widgets import AdminURLFieldWidget
+from django.core.validators import URLValidator
 from django.urls import reverse
 from django.utils.html import format_html
 from stories.models import Article, Publisher, Story, Tag
@@ -372,6 +373,17 @@ class StoryAdminForm(forms.ModelForm):
     """
     Add an editable review feedback field to the Story Admin form.
     """
+    attribution_fields = ("imagecredit", "imagesource", "imagesourceurl", "imagelicense")
+    imagesourceurl = forms.CharField(
+        label="Original image page URL", required=False,
+        widget=forms.URLInput(attrs={"class": "vURLField"}),
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text="The HTTP(S) webpage where the image was originally published.",
+    )
+    confirm_attribution = forms.BooleanField(
+        required=False, label="I confirm the previous attribution applies to the replacement image.",
+    )
+
     # Track which revision was current when the form was opened.
     editing_revision = forms.IntegerField(
         widget=forms.HiddenInput(),
@@ -404,13 +416,34 @@ class StoryAdminForm(forms.ModelForm):
     class Meta:
         model = Story
         fields = "__all__"
-        labels = {"imageurl": "Image URL"}
+        labels = {
+            "imageurl": "Image URL",
+            "imagecredit": "Creator / credit",
+            "imagesource": "Source / provider",
+            "imagelicense": "License (optional)",
+        }
+        help_texts = {
+            "imageurl": "Direct URL of the image file displayed with this story.",
+            "imagecredit": "Name of the photographer or creator to credit, e.g. John Doe.",
+            "imagesource": "Name of the agency or website that supplied the image, e.g. Unsplash.",
+        }
 
     class Media:
         js = ("stories/js/story-image-preview.js",)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        if "imageurl" in self.fields:
+            saved = {name: getattr(self.instance, name) or "" for name in ("imageurl", *self.attribution_fields)}
+            self.fields["imageurl"].widget.attrs["data-saved-image"] = json.dumps(saved)
+            if self.is_bound:
+                self.data = self.data.copy()
+                for name, value in saved.items():
+                    self.data.setdefault(self.add_prefix(name), value)
+                if saved["imageurl"] and not self.data[self.add_prefix("imageurl")].strip():
+                    for name in self.attribution_fields:
+                        self.data[self.add_prefix(name)] = ""
 
         # Preselect the tags already associated with this story.
         if self.instance.pk and "tags" in self.fields:
@@ -455,6 +488,16 @@ class StoryAdminForm(forms.ModelForm):
 
         # Run Django's normal form validation first.
         cleaned_data = super().clean()
+
+        image = cleaned_data.get("imageurl")
+        if image and self.instance.imageurl and image != self.instance.imageurl:
+            previous = [getattr(self.instance, name) or "" for name in self.attribution_fields]
+            submitted = [cleaned_data.get(name) or "" for name in self.attribution_fields]
+            if any(previous) and previous == submitted and not cleaned_data.get("confirm_attribution"):
+                self.add_error("confirm_attribution", "Image URL changed. Update or clear the previous attribution, or confirm it still applies.")
+        if "imageurl" in cleaned_data and not image and self.instance.imageurl:
+            for name in self.attribution_fields:
+                cleaned_data[name] = None
 
         # Only check existing stories.
         if not self.instance.pk:

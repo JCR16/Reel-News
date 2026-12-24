@@ -96,7 +96,34 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         <!-- Story information -->
         <article>
             {% if story.imageurl %}
+            <div class="story-image-frame">
             <img class="story-image" src="{{ story.imageurl }}" alt="">
+            {% image_attribution story.imagecredit story.imagesource story.imagesourceurl story.imagelicense as attribution %}
+            {% if attribution.credit or attribution.license %}
+            <div class="story-image-credit">
+                <svg class="credit-camera" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                </svg>
+                {% if attribution.page %}
+                    <a href="{{ attribution.page }}" target="_blank" rel="noopener noreferrer"
+                       aria-label="{{ attribution.credit }} (opens in a new tab)">
+                        {{ attribution.prefix }}{% if attribution.provider %} <span class="credit-provider">{{ attribution.provider }}</span>{% endif %}
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6m0-6L10 14m9 0v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>
+                        </svg>
+                    </a>
+                {% else %}
+                    {{ attribution.credit }}
+                {% endif %}
+                {% if attribution.license %}
+                    <span class="story-image-license">{% if attribution.credit %}· {% endif %}{{ attribution.license }}</span>
+                {% endif %}
+            </div>
+            {% endif %}
+            </div>
             {% endif %}
 
             <div class="story-overview">
