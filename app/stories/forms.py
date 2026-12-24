@@ -89,6 +89,7 @@ class ArticleAdminForm(forms.ModelForm):
         labels = {
             "publisherid": "Publisher",
             "link": "Article URL",
+            "ispaywalled": "Paywalled",
             "dateaccessed": "Date accessed",
             "datepublished": "Date published",
             "lastchecked": "Last checked",
@@ -176,6 +177,7 @@ class ArticleInputForm(forms.Form):
     text = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 8}),
     )
+    ispaywalled = forms.NullBooleanField(label="Paywalled", required=False)
 
     # Allow administrators to explicitly request article reclassification
     reclassify = forms.BooleanField(
@@ -192,12 +194,27 @@ class ArticleInputForm(forms.Form):
         widget=forms.Textarea(attrs={"rows": 3}),
         help_text="Optional feedback to consider when reclassifying the article.",
     )
+    # Only an explicit edit can replace the stored value, including with NULL.
+    paywall_edited = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Populate the publisher dropdown from our database.
         self.fields["publisher"].queryset = Publisher.objects.order_by("name")
+
+    def generation_data(self):
+        data = self.cleaned_data
+        return {
+            "title": data["title"],
+            "link": data["link"],
+            "publisher_id": data["publisher"].publisherid,
+            "text": data["text"],
+            "ispaywalled": data["ispaywalled"],
+            "paywall_auto": not data["paywall_edited"],
+            "reclassify": data["reclassify"],
+            "feedback": data["bias_feedback"],
+        }
 
 # A formset lets us collect multiple articles in one submission.
 ArticleFormSet = forms.formset_factory(

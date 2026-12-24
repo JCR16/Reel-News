@@ -262,7 +262,6 @@ body.detail-page {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* Reserve four headline lines even with both location and publication date. */
   height: 172px;
   padding: 12px;
   border: 1px solid #3b4657;
@@ -274,6 +273,42 @@ body.detail-page {
 
 .source-list .source-card:has(.source-location) {
   gap: 6px;
+}
+
+.source-list .source-card:has(.source-badges) {
+  gap: 5px;
+}
+
+.source-card:has(.source-badges) .source-title {
+  line-clamp: 3;
+  -webkit-line-clamp: 3;
+}
+
+.source-badges {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+}
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.source-badge--paywall {
+  background: #3a3024;
+  color: #e5bf7c;
+}
+
+.source-badges + .source-footer {
+  margin-top: 0;
 }
 
 .source-card-header {

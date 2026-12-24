@@ -269,6 +269,7 @@ class ArticleLinkingTests(SimpleTestCase):
             "link": "https://example.com/article",
             "text": "This is the original article text.",
             "publisher_id": 5,
+            "ispaywalled": False,
         }
 
     @patch("stories.services.story_manager.RevisionArticle")
@@ -324,6 +325,8 @@ class ArticleLinkingTests(SimpleTestCase):
             link="https://example.com/article",
             text="This is the original article text.",
             publisher=self.publisher,
+            ispaywalled=False,
+            paywall_auto=False,
             added_by_user=self.revision.created_by_user,
         )
 
@@ -521,6 +524,8 @@ class ArticleLinkingTests(SimpleTestCase):
                     link="https://example.com/article",
                     text="This is the original article text.",
                     publisher=self.publisher,
+                    ispaywalled=False,
+                    paywall_auto=False,
                     added_by_user=None,
                 ),
                 call.lock_article(),

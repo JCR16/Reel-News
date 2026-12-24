@@ -8,10 +8,11 @@ from stories.models import Article, Publisher
 
 @override_settings(STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
 class SourceCardTests(SimpleTestCase):
-    def render_card(self, published=None, logo=None, country=None, name="Daily News"):
+    def render_card(self, published=None, logo=None, country=None, name="Daily News", paywalled=None):
         publisher = Publisher(name=name, logourl=logo, country=country)
         article = Article(
             publisherid=publisher, title="Local news", link="https://example.com/news",
+            ispaywalled=paywalled,
             datepublished=published, dateaccessed=datetime(2026, 12, 9, 12, tzinfo=timezone.utc),
         )
         html = render_to_string("stories/detail.html", {
@@ -34,6 +35,22 @@ class SourceCardTests(SimpleTestCase):
                 self.assertIn('aria-label="Copy source link"', controls)
                 self.assertIn('title="Copy source link"', controls)
                 self.assertIn('class="source-copy-status" role="status"', controls)
+
+    def test_paywall_badge_only_for_explicit_true(self):
+        for value in (True, False, None):
+            with self.subTest(value=value):
+                card = self.render_card(paywalled=value)
+                if value is True:
+                    self.assertLess(card.index("source-title"), card.index("source-badges"))
+                    self.assertLess(card.index("source-badges"), card.index("source-footer"))
+                    self.assertIn('title="This article may require a subscription."', card)
+                    self.assertIn('aria-describedby="paywall-1-1"', card)
+                    self.assertInHTML(
+                        '<span id="paywall-1-1" hidden>This article may require a subscription.</span>', card,
+                    )
+                else:
+                    self.assertNotIn("source-badges", card)
+                    self.assertNotIn("may require a subscription", card)
 
     def test_publication_date_and_decorative_logo(self):
         card = self.render_card(

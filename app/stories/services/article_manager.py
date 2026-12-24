@@ -70,12 +70,23 @@ def find_existing_article(text: str):
     return Article.objects.filter(hash=legacy_hash).first()
 
 
-def get_or_create_article(title: str, link: str, text: str, publisher, added_by_user=None):
+# Callers that omit the field must not clear a reused article's status.
+PAYWALL_UNSET = object()
+
+
+def get_or_create_article(title: str, link: str, text: str, publisher, added_by_user=None,
+                          *, ispaywalled=PAYWALL_UNSET, paywall_auto: bool = False):
     # Check whether the article already exists
     existing_article = find_existing_article(text)
 
     if existing_article:
+        if not paywall_auto and ispaywalled is not PAYWALL_UNSET and existing_article.ispaywalled != ispaywalled:
+            existing_article.ispaywalled = ispaywalled
+            existing_article.save(update_fields=["ispaywalled"])
         return existing_article
+
+    if ispaywalled is PAYWALL_UNSET:
+        ispaywalled = None
 
     # Create a new Article record
     return Article.objects.create(
@@ -83,6 +94,7 @@ def get_or_create_article(title: str, link: str, text: str, publisher, added_by_
         link=link,
         hash=hash_article_v2(text),
         publisherid=publisher,
+        ispaywalled=False if paywall_auto else ispaywalled,
         added_by_user=(
             added_by_user if getattr(added_by_user, "is_authenticated", False) else None
         ),

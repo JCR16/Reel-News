@@ -1,0 +1,38 @@
+<fieldset class="module aligned article-input">
+    <h2>Article {{ number }}</h2>
+    {{ form.non_field_errors }}
+    {% for field in form.hidden_fields %}{{ field.errors }}{{ field }}{% endfor %}
+    {% for field in form.visible_fields %}
+        {% if field.name != "reclassify" and field.name != "bias_feedback" %}
+            {{ field.errors }}
+            <p>
+                {{ field.label_tag }} {{ field }}
+                {% if field.name == "ispaywalled" %}
+                    <button type="button" class="button revert-paywall" hidden disabled>Revert paywall</button>
+                    <span class="paywall-change" role="status"></span>
+                    <span class="paywall-saved" hidden><strong>Saved paywall status:</strong> <span></span></span>
+                {% endif %}
+            </p>
+        {% endif %}
+    {% endfor %}
+
+    <div class="article-classification" hidden>
+        <div role="status" aria-atomic="true">
+            <div class="classification-status"></div>
+            <div class="classification-details" hidden>
+                Classification: <strong class="classification-label"></strong>
+                · Confidence: <strong class="classification-confidence"></strong>
+            </div>
+        </div>
+        <p class="classification-toggle" hidden>
+            {{ form.reclassify }}
+            <label for="{{ form.reclassify.id_for_label }}">{{ form.reclassify.label }}</label>
+            <span class="visually-hidden" id="{{ form.reclassify.auto_id }}_helptext">{{ form.reclassify.help_text }}</span>
+        </p>
+        <p class="classification-feedback" hidden>
+            {{ form.bias_feedback.label_tag }}
+            {{ form.bias_feedback }}
+            <span class="helptext" id="{{ form.bias_feedback.auto_id }}_helptext">{{ form.bias_feedback.help_text }}</span>
+        </p>
+    </div>
+</fieldset>

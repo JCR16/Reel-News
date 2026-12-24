@@ -224,6 +224,12 @@ class Article(models.Model):
         blank=True,
         null=True,
     )
+    # True = paywalled, False = not paywalled, None = unknown.
+    ispaywalled = models.BooleanField(
+        db_column="isPaywalled",
+        blank=True,
+        null=True,
+    )
     hash = models.CharField(max_length=64, blank=True, null=True)
     publisherid = models.ForeignKey(
         Publisher,
