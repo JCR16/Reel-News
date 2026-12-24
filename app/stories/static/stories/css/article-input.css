@@ -1,0 +1,79 @@
+.article-input {
+    min-width: 0;
+}
+
+.article-input :is(input[type="text"], input[type="url"], select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.article-input .revert-paywall {
+    margin-inline-start: 8px;
+    padding: 5px 8px;
+    font-size: 0.8125rem;
+}
+
+.article-input .revert-paywall[hidden] {
+    display: none;
+}
+
+.paywall-change:not(:empty),
+.paywall-saved:not([hidden]) {
+    color: var(--body-quiet-color);
+    font-size: 0.8125rem;
+}
+
+.paywall-change:not(:empty) {
+    margin-inline-start: 8px;
+}
+
+.paywall-saved:not([hidden]) {
+    display: block;
+    margin-top: 4px;
+}
+
+.article-classification {
+    box-sizing: border-box;
+    max-width: 42rem;
+    margin: 0.75rem 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--hairline-color);
+    border-radius: 6px;
+    background: var(--darkened-bg);
+    color: var(--body-fg);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.classification-status {
+    font-weight: 500;
+}
+
+.classification-details,
+.classification-feedback .helptext {
+    color: var(--body-quiet-color);
+    font-size: 0.8125rem;
+}
+
+.article-input .article-classification p {
+    margin: 0.5rem 0 0;
+    padding: 0;
+}
+
+.article-input .article-classification label {
+    display: inline;
+    float: none;
+    width: auto;
+    padding: 0;
+}
+
+.classification-toggle input {
+    margin-inline-end: 0.25rem;
+    vertical-align: middle;
+}
+
+.classification-feedback textarea {
+    display: block;
+    width: 100%;
+    margin: 0.25rem 0;
+}

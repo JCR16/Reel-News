@@ -1,0 +1,21 @@
+{% extends "stories/error_base.html" %}
+{% block title %}404 · Page not found{% endblock %}
+{% block assets %}{% include "stories/_navigation_assets.html" %}{% endblock %}
+{% block icon %}
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/>
+        <path d="M9 10a3 3 0 1 1 4.5 2.6Q12 13.4 12 14.5M12 18h.01"/>
+    </svg>
+{% endblock %}
+{% block code %}404{% endblock %}
+{% block heading %}Page not found{% endblock %}
+{% block description %}The page you're looking for may have been moved or no longer exists.{% endblock %}
+{% block actions %}
+    <a class="primary" data-feed-return href="{% url 'feed' %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 10 12 2l10 8M4 9v12h6v-7h4v7h6V9"/>
+        </svg>
+        Back to Feed
+    </a>
+{% endblock %}
+{% block navigation %}{% include "stories/_navigation.html" %}{% endblock %}

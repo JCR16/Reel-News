@@ -899,6 +899,34 @@ class StoryDetailViewTests(SimpleTestCase):
         _, template, context = self.mock_render.call_args.args
         return render_to_string(template, context)
 
+    def test_archive_and_previous_version_notices_are_independent(self):
+        self.story.currentrevisionnum = 2
+        self.story.publishedrevisionnum = self.revision.revisionnum = 2
+        older = StoryRevision(revisionnum=1, status="Published", headline="Earlier version")
+        latest_url = reverse("story_detail", args=[self.story.storyid])
+        for status in ("Published", "Archived"):
+            for revision_num in (None, 1):
+                with self.subTest(status=status, revision_num=revision_num):
+                    self.story.status = status
+                    self.story.tag_links.values_list.reset_mock()
+                    self.mock_get_object.side_effect = [self.story, self.revision, older]
+                    html = self.render_detail_with_tags([], revision_num=revision_num)
+                    before_headline = html.split("<h1>")[0]
+                    if status == "Archived":
+                        self.assertIn("Archived story", before_headline)
+                        self.assertIn("This story has been archived and may no longer receive updates. "
+                                      "Its published content and sources remain available.", before_headline)
+                    else:
+                        self.assertNotIn("Archived story", html)
+                    if revision_num is None:
+                        self.assertNotIn("Viewing a previous version", html)
+                        self.assertNotIn("View Latest Version", html)
+                    else:
+                        self.assertIn("Viewing a previous version", before_headline)
+                        self.assertInHTML(f'<a href="{latest_url}">View Latest Version &rarr;</a>', before_headline)
+                        if status == "Archived":
+                            self.assertLess(html.index("Archived story"), html.index("Viewing a previous version"))
+
     def test_topics_are_sorted_trimmed_and_noninteractive(self):
         html = self.render_detail_with_tags(["World", "", " arts & culture ", None, "Health", "  "])
         self.assertInHTML(

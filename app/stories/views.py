@@ -7,6 +7,8 @@ from django.contrib.auth.views import redirect_to_login
 from django.db import InterfaceError, OperationalError
 from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower, Trim
+from django.http import Http404
+from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
@@ -110,24 +112,47 @@ def _load_feed_stories(request, *, saved_only=False):
 
 
 
-def story_detail(request, story_id, revision_num=None):
-    # Only published and archived stories with a published
-    # revision are publicly accessible.
-    story = get_object_or_404(
-        Story,
-        storyid=story_id,
-        status__in=("Published", "Archived"),
-        publishedrevisionnum__isnull=False,
-    )
+class StoryUnavailable(Http404):
+    pass
 
-    # Retrieve the currently published revision.
-    # This also verifies that the published pointer is valid.
-    published_revision = get_object_or_404(
-        StoryRevision,
-        storyid_id=story.storyid,
-        revisionnum=story.publishedrevisionnum,
-        status="Published",
-    )
+
+class VersionUnavailable(Http404):
+    def __init__(self, story_id):
+        super().__init__("Version unavailable")
+        self.story_id = story_id
+
+
+def public_page_not_found(request, exception):
+    if isinstance(exception, VersionUnavailable):
+        return render(request, "stories/version_unavailable.html",
+                      {"story_id": exception.story_id}, status=404)
+    if isinstance(exception, StoryUnavailable):
+        return render(request, "stories/story_unavailable.html", status=404)
+    return page_not_found(request, exception)
+
+
+def _public_story(story_id):
+    # Only offer version recovery once both public lookups succeed.
+    try:
+        story = get_object_or_404(
+            Story,
+            storyid=story_id,
+            status__in=("Published", "Archived"),
+            publishedrevisionnum__isnull=False,
+        )
+        published_revision = get_object_or_404(
+            StoryRevision,
+            storyid_id=story.storyid,
+            revisionnum=story.publishedrevisionnum,
+            status="Published",
+        )
+    except Http404:
+        raise StoryUnavailable("Story unavailable") from None
+    return story, published_revision
+
+
+def story_detail(request, story_id, revision_num=None):
+    story, published_revision = _public_story(story_id)
 
     # If no specific revision was requested, display the
     # currently published revision.
@@ -137,12 +162,15 @@ def story_detail(request, story_id, revision_num=None):
     else:
         # Retrieve the requested historical revision.
         # Only published revisions are publicly accessible.
-        revision = get_object_or_404(
-            StoryRevision,
-            storyid_id=story.storyid,
-            revisionnum=revision_num,
-            status="Published",
-        )
+        try:
+            revision = get_object_or_404(
+                StoryRevision,
+                storyid_id=story.storyid,
+                revisionnum=revision_num,
+                status="Published",
+            )
+        except Http404:
+            raise VersionUnavailable(story.storyid) from None
 
     # Determine whether the user is viewing an older revision.
     is_historical = (
@@ -231,22 +259,7 @@ def story_history(request, story_id):
     Display the publication history of a publicly accessible story.
     """
 
-    # Only published and archived stories with a published
-    # revision have a publicly accessible history.
-    story = get_object_or_404(
-        Story,
-        storyid=story_id,
-        status__in=("Published", "Archived"),
-        publishedrevisionnum__isnull=False,
-    )
-
-    # Verify that the story has a valid published revision.
-    published_revision = get_object_or_404(
-        StoryRevision,
-        storyid_id=story.storyid,
-        revisionnum=story.publishedrevisionnum,
-        status="Published",
-    )
+    story, published_revision = _public_story(story_id)
 
     # Retrieve published revisions in chronological revision order.
     revisions = list(

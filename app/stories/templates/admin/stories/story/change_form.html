@@ -23,6 +23,16 @@ Integration: Extends Django's admin templates (BSD-3-Clause), https://github.com
             background: var(--darkened-bg);
         }
 
+        #story_form .story-image-warning {
+            background: var(--message-warning-bg);
+            color: var(--body-fg);
+        }
+
+        #story_form .story-image-caption {
+            overflow-wrap: anywhere;
+            color: var(--body-quiet-color);
+        }
+
         /* Django's .collapse summary rule also reaches nested disclosures. */
         .field-published_revision_metadata .readonly details > summary {
             background: none;

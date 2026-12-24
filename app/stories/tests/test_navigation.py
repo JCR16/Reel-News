@@ -62,7 +62,8 @@ class NavigationTests(SimpleTestCase):
         for page in ("login", "signup", "password_reset_form", "password_reset_done",
                      "password_reset_confirm", "password_reset_complete"):
             with self.subTest(page=page):
-                html = render_to_string(f"registration/{page}.html")
+                context = {"validlink": True} if page == "password_reset_confirm" else {}
+                html = render_to_string(f"registration/{page}.html", context)
                 self.assertNotIn("navigation-pill", html)
                 self.assertNotIn("stories/js/navigation.js", html)
                 self.assertEqual(html.count("stories/js/feed-session.js"), 1)

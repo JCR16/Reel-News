@@ -6,6 +6,7 @@ import hashlib
 from unittest.mock import MagicMock, patch, call
 from django.test import SimpleTestCase
 
+from stories.models import Article, Publisher
 from stories.services.article_manager import (
     normalize_article,
     hash_article_legacy_v0,
@@ -342,6 +343,52 @@ class ArticleCreationTests(SimpleTestCase):
         self.mock_create = create_patch.start()
         self.addCleanup(create_patch.stop)
 
+    def test_new_article_defaults_to_unknown_paywall_status(self):
+        field = Article._meta.get_field("ispaywalled")
+        self.assertEqual(field.column, "isPaywalled")
+        self.assertTrue(field.blank)
+        self.assertTrue(field.null)
+        self.mock_lookup.return_value = None
+        self.mock_create.side_effect = Article
+        article = get_or_create_article(self.title, self.link, self.text, Publisher(pk=1))
+        self.assertIsNone(article.ispaywalled)
+
+    def test_automatic_paywall_default_requires_new_article_at_save_time(self):
+        self.mock_create.side_effect = Article
+        for suggestion in (None, False, True):
+            with self.subTest(suggestion=suggestion):
+                options = {"ispaywalled": suggestion, "paywall_auto": True}
+                self.mock_lookup.return_value = None
+                created = get_or_create_article(self.title, self.link, self.text, Publisher(pk=1), **options)
+                self.assertIs(created.ispaywalled, False)
+                self.mock_lookup.return_value = self.article
+                for saved in (True, False, None):
+                    self.article.ispaywalled = saved
+                    reused = get_or_create_article(self.title, self.link, self.text, self.publisher, **options)
+                    self.assertIs(reused.ispaywalled, saved)
+                    reused.save.assert_not_called()
+
+    def test_paywall_status_on_creation_and_reuse(self):
+        for value in (None, False, True):
+            with self.subTest(value=value):
+                self.mock_lookup.return_value = None
+                self.mock_create.side_effect = Article
+                article = get_or_create_article(self.title, self.link, self.text, Publisher(pk=1),
+                                                ispaywalled=value)
+                self.assertIs(article.ispaywalled, value)
+            for saved in (None, False, True):
+                with self.subTest(value=value, saved=saved):
+                    self.article.reset_mock()
+                    self.article.ispaywalled = saved
+                    self.mock_lookup.return_value = self.article
+                    reused = get_or_create_article(self.title, self.link, self.text, self.publisher,
+                                                   ispaywalled=value)
+                    self.assertIs(reused.ispaywalled, value)
+                    if value is saved:
+                        reused.save.assert_not_called()
+                    else:
+                        reused.save.assert_called_once_with(update_fields=["ispaywalled"])
+
     def test_return_existing_article(self):
         """Return an existing article without creating a duplicate"""
 
@@ -413,6 +460,7 @@ class ArticleCreationTests(SimpleTestCase):
                 link=self.link,
                 hash=hash_article_v2(self.text),
                 publisherid=self.publisher,
+                ispaywalled=None,
                 added_by_user=user,
                 dateaccessed=mock_now.return_value,
             )

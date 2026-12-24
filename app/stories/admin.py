@@ -314,10 +314,7 @@ class ArticleBiasCategoryFilter(ArticleBiasFilter):
     empty_label = "Unclassified"
 
 
-class ArticlePoliticalFilter(admin.SimpleListFilter):
-    title = "Is political"
-    parameter_name = "is_political"
-
+class ArticleBooleanFilter(admin.SimpleListFilter):
     def lookups(self, request, model_admin):
         return [("yes", "Yes"), ("no", "No"), ("unknown", "Unknown")]
 
@@ -325,7 +322,19 @@ class ArticlePoliticalFilter(admin.SimpleListFilter):
         values = {"yes": True, "no": False, "unknown": None}
         if self.value() not in values:
             return queryset
-        return queryset.filter(ispolitical=values[self.value()])
+        return queryset.filter(**{self.field: values[self.value()]})
+
+
+class ArticlePoliticalFilter(ArticleBooleanFilter):
+    title = "Is political"
+    parameter_name = "is_political"
+    field = "ispolitical"
+
+
+class ArticlePaywallFilter(ArticleBooleanFilter):
+    title = "Paywalled"
+    parameter_name = "is_paywalled"
+    field = "ispaywalled"
 
 
 class ArticlePublisherFilter(admin.RelatedFieldListFilter):
@@ -347,6 +356,7 @@ class ArticleAdmin(admin.ModelAdmin):
         "articleid",
         "title",
         "publisher_name",
+        "paywall_status",
         "datepublished",
         "dateaccessed",
     )
@@ -364,6 +374,7 @@ class ArticleAdmin(admin.ModelAdmin):
         ArticleBiasSourceFilter,
         ArticleBiasCategoryFilter,
         ArticlePoliticalFilter,
+        ArticlePaywallFilter,
     )
 
     # Search for publishers by name when adding an article.
@@ -376,7 +387,7 @@ class ArticleAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ("Article Information", {"fields": (
-            "title", "publisherid", "link", "hash",
+            "title", "publisherid", "link", "ispaywalled", "hash",
             "dateaccessed", "datepublished", "lastchecked", "added_by_user",
         )}),
         ("Classification", {
@@ -423,6 +434,10 @@ class ArticleAdmin(admin.ModelAdmin):
                 obj.biasconfidence = None
                 obj.biasjustification = None
         super().save_model(request, obj, form, change)
+
+    @admin.display(description="Paywalled", ordering="ispaywalled")
+    def paywall_status(self, obj):
+        return {True: "Yes", False: "No", None: "Unknown"}[obj.ispaywalled]
 
     @admin.display(description="Publisher", ordering="publisherid__name")
     def publisher_name(self, obj):
@@ -672,12 +687,18 @@ class StoryAdmin(admin.ModelAdmin):
             {
                 "fields": [
                     "status",
-                    "imageurl",
                     "story_creator",
                     "datecreated",
                     "datemodified",
                 ],
             },
+        ),
+        (
+            "Story Image",
+            {"fields": (
+                "imageurl", "imagecredit", "imagesource", "imagesourceurl", "imagelicense",
+                "confirm_attribution",
+            )},
         ),
         (
             "Story Tags",
@@ -820,11 +841,12 @@ class StoryAdmin(admin.ModelAdmin):
 
         # Existing article without a classification.
         if not article.biascategory:
-            return JsonResponse({"status": "unrated"})
+            return JsonResponse({"status": "unrated", "ispaywalled": article.ispaywalled})
 
         # Existing article with a classification.
         return JsonResponse({
             "status": "existing",
+            "ispaywalled": article.ispaywalled,
             "label": article.biascategory,
             "confidence": article.biasconfidence,
         })
@@ -857,24 +879,7 @@ class StoryAdmin(admin.ModelAdmin):
             formset = ArticleFormSet(request.POST)
 
             if formset.is_valid():
-                articles = []
-
-                # Convert each completed form into the dictionary
-                # format expected by our story-generation service.
-                for form in formset:
-                    if not form.cleaned_data:
-                        continue
-
-                    data = form.cleaned_data
-
-                    articles.append({
-                        "title": data["title"],
-                        "link": data["link"],
-                        "publisher_id": data["publisher"].publisherid,
-                        "text": data["text"],
-                        "reclassify": data["reclassify"],
-                        "feedback": data["bias_feedback"],
-                    })
+                articles = [form.generation_data() for form in formset if form.cleaned_data]
 
                 try:
                     # Gemini generates the headline and summary.
@@ -1184,24 +1189,7 @@ class StoryAdmin(admin.ModelAdmin):
             formset = ArticleFormSet(request.POST)
 
             if formset.is_valid():
-                articles = []
-
-                # Convert completed forms into the format
-                # expected by our revision-generation service.
-                for form in formset:
-                    if not form.cleaned_data:
-                        continue
-
-                    data = form.cleaned_data
-
-                    articles.append({
-                        "title": data["title"],
-                        "link": data["link"],
-                        "publisher_id": data["publisher"].publisherid,
-                        "text": data["text"],
-                        "reclassify": data["reclassify"],
-                        "feedback": data["bias_feedback"],
-                    })
+                articles = [form.generation_data() for form in formset if form.cleaned_data]
 
                 try:
                     # Generate a new revision for the existing story.
@@ -2055,6 +2043,9 @@ class StoryAdmin(admin.ModelAdmin):
             # Copy the fieldset options so we don't modify the
             # original fieldsets shared across Admin requests.
             options = options.copy()
+
+            if name == "Story Image" and not self.has_change_permission(request, obj):
+                options["fields"] = [field for field in options["fields"] if field != "confirm_attribution"]
 
             if name == "Current Revision":
                 fields = list(options["fields"])

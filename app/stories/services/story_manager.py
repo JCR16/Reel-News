@@ -16,7 +16,7 @@ from stories.models import (
 )
 
 from stories.services.gemini import generate_story
-from stories.services.article_manager import get_or_create_article
+from stories.services.article_manager import PAYWALL_UNSET, get_or_create_article
 
 # For bias classfication funcionality
 import logging
@@ -122,6 +122,8 @@ def link_revision_article(
         link=article_data["link"],
         text=article_data["text"],
         publisher=publisher,
+        ispaywalled=article_data.get("ispaywalled", PAYWALL_UNSET),
+        paywall_auto=article_data.get("paywall_auto", False),
         added_by_user=revision.created_by_user,
     )
 

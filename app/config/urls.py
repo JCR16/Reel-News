@@ -29,6 +29,8 @@ from stories import views as story_views
 from django.contrib.auth import views as auth_views
 
 
+handler404 = story_views.public_page_not_found
+
 urlpatterns = [
     path("", story_views.feed, name="feed"),
     path("stories/", include("stories.urls")),

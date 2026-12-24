@@ -29,17 +29,22 @@ class ArticleAdminFilterTests(SimpleTestCase):
         for pk, name in enumerate(["writer", "editor", "unused"], 1):
             User.objects.using(alias).create(pk=pk, username=name)
         cls.articles = Article.objects.using(alias).order_by("pk")
-        for pk, added, classified, source, category, political in [
-            (1, 1, 2, "manual", "Left", True),
-            (2, 1, None, "model-A", "Neutral", False),
-            (3, None, None, None, None, None),
-            (4, None, None, "", "", False),
-            (5, 1, 2, "manual", "Unclear", None),
+        for pk, added, classified, source, category, political, paywalled in [
+            (1, 1, 2, "manual", "Left", True, False),
+            (2, 1, None, "model-A", "Neutral", False, True),
+            (3, None, None, None, None, None, None),
+            (4, None, None, "", "", False, None),
+            (5, 1, 2, "manual", "Unclear", None, None),
         ]:
             cls.articles.create(
                 pk=pk, added_by_user_id=added, classified_by_user_id=classified,
                 biassource=source, biascategory=category, ispolitical=political,
+                ispaywalled=paywalled,
             )
+
+    def test_paywall_status_round_trips_all_three_values(self):
+        self.assertEqual(list(self.articles.values_list("ispaywalled", flat=True)),
+                         [False, True, None, None, None])
 
     def setUp(self):
         self.request = RequestFactory().get("/")
@@ -63,6 +68,7 @@ class ArticleAdminFilterTests(SimpleTestCase):
         ))
         self.assertEqual([f.title for f in self.filters.values()], [
             "Added by user", "Classified by user", "Bias source", "Bias category", "Is political",
+            "Paywalled",
         ])
         for name, options in {
             "added_by_user": [("1", "writer"), ("unknown", "Unknown")],
@@ -94,6 +100,15 @@ class ArticleAdminFilterTests(SimpleTestCase):
         self.assertEqual(self.ids(is_political="unknown"), [3, 5])
         self.assertEqual(self.ids(is_political="no"), [2, 4])
         self.assertEqual(self.ids(is_political="yes"), [1])
+
+    def test_paywall_column_and_filter(self):
+        self.assertIn("paywall_status", self.admin.list_display)
+        self.assertEqual(self.admin.paywall_status.admin_order_field, "ispaywalled")
+        self.assertEqual([self.admin.paywall_status(obj) for obj in self.articles],
+                         ["No", "Yes", "Unknown", "Unknown", "Unknown"])
+        self.assertEqual(self.ids(is_paywalled="yes"), [2])
+        self.assertEqual(self.ids(is_paywalled="no"), [1])
+        self.assertEqual(self.ids(is_paywalled="unknown"), [3, 4, 5])
 
     def test_filters_combine_without_duplicate_articles(self):
         self.assertEqual(self.ids(added_by_user="1", classified_by_user="2"), [1, 5])

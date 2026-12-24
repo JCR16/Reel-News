@@ -621,6 +621,7 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
         # Define sample article content and an existing article.
         self.text = "The council approved the proposal."
         self.article = MagicMock()
+        self.article.ispaywalled = None
 
         # Mock administrator permissions.
         permission_patch = patch.object(
@@ -730,9 +731,10 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
         self.mock_lookup.return_value = self.article
 
         # Test both missing and empty classification labels.
-        for label in [None, ""]:
+        for label, paywalled in ((None, True), ("", False), (None, None)):
             with self.subTest(label=label):
                 self.article.biascategory = label
+                self.article.ispaywalled = paywalled
 
                 request = self.factory.post(
                     self.url,
@@ -746,7 +748,7 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(
                     json.loads(response.content),
-                    {"status": "unrated"},
+                    {"status": "unrated", "ispaywalled": paywalled},
                 )
 
     # ---------------------------------------------------------
@@ -759,9 +761,10 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
         self.mock_lookup.return_value = self.article
 
         # Test political, nonpolitical, and unclear classifications.
-        for label in ["Lean left", "Neutral", "Unclear"]:
+        for label, paywalled in (("Lean left", True), ("Neutral", False), ("Unclear", None)):
             with self.subTest(label=label):
                 self.article.biascategory = label
+                self.article.ispaywalled = paywalled
                 self.article.biasconfidence = 0.85
 
                 request = self.factory.post(
@@ -778,6 +781,7 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
                     json.loads(response.content),
                     {
                         "status": "existing",
+                        "ispaywalled": paywalled,
                         "label": label,
                         "confidence": 0.85,
                     },
@@ -806,6 +810,7 @@ class StoryAdminArticleLookupTests(SimpleTestCase):
             json.loads(response.content),
             {
                 "status": "existing",
+                "ispaywalled": None,
                 "label": "Center",
                 "confidence": None,
             },

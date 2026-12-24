@@ -3,7 +3,7 @@ Source Attribution
 Reel News team: Renders the story summary, revision information, and grouped sources.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 Unverified provenance: inline SVG artwork. See the comments at the icons.
-{% endcomment %}{% load static source_cards %}
+{% endcomment %}{% load static source_cards share_preview %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +12,14 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <!-- Change back if doesn't work -->
     <meta name="theme-color" content="#0f1528">
     <title>{{ revision.headline }} | Reel News</title>
+    {% if is_historical %}
+        {% url "story_revision" story.storyid revision.revisionnum as share_url %}
+    {% else %}
+        {% url "story_detail" story.storyid as share_url %}
+    {% endif %}
+    {% if request and revision and share_url %}
+        {% share_preview request share_url revision story.imageurl %}
+    {% endif %}
 
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}">
@@ -46,6 +54,21 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
 
         </nav>
 
+        {% if story.status == "Archived" %}
+        <div class="historical-notice">
+            <strong>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                     stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="3" width="20" height="5" rx="1.5" />
+                    <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" />
+                </svg>
+                Archived story
+            </strong>
+            <p>This story has been archived and may no longer receive updates. Its published content and sources remain available.</p>
+        </div>
+        {% endif %}
+
         <!-- Notify the user when viewing an older published revision. -->
         {% if is_historical %}
         <div class="historical-notice">
@@ -73,7 +96,34 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         <!-- Story information -->
         <article>
             {% if story.imageurl %}
+            <div class="story-image-frame">
             <img class="story-image" src="{{ story.imageurl }}" alt="">
+            {% image_attribution story.imagecredit story.imagesource story.imagesourceurl story.imagelicense as attribution %}
+            {% if attribution.credit or attribution.license %}
+            <div class="story-image-credit">
+                <svg class="credit-camera" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                </svg>
+                {% if attribution.page %}
+                    <a href="{{ attribution.page }}" target="_blank" rel="noopener noreferrer"
+                       aria-label="{{ attribution.credit }} (opens in a new tab)">
+                        {{ attribution.prefix }}{% if attribution.provider %} <span class="credit-provider">{{ attribution.provider }}</span>{% endif %}
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 4h6v6m0-6L10 14m9 0v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>
+                        </svg>
+                    </a>
+                {% else %}
+                    {{ attribution.credit }}
+                {% endif %}
+                {% if attribution.license %}
+                    <span class="story-image-license">{% if attribution.credit %}· {% endif %}{{ attribution.license }}</span>
+                {% endif %}
+            </div>
+            {% endif %}
+            </div>
             {% endif %}
 
             <div class="story-overview">
@@ -120,11 +170,6 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                 <div class="story-actions">
                     {% if can_bookmark %}
                         {% include "stories/_bookmark_button.html" with story_id=story.storyid bookmarked=bookmarked only %}
-                    {% endif %}
-                    {% if is_historical %}
-                        {% url "story_revision" story.storyid revision.revisionnum as share_url %}
-                    {% else %}
-                        {% url "story_detail" story.storyid as share_url %}
                     {% endif %}
                     {% include "stories/_share_button.html" with share_url=share_url only %}
                     <a class="history-button" href="{% url 'story_history' story.storyid %}">
@@ -174,7 +219,8 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                                     {% for link in group.list %}
                                         <li>
                                             <a class="source-card" href="{{ link.articleid.link }}"
-                                               target="_blank" rel="noopener noreferrer">
+                                               target="_blank" rel="noopener noreferrer"
+                                               {% if link.articleid.ispaywalled is True %}aria-describedby="paywall-{{ forloop.parentloop.counter }}-{{ forloop.counter }}"{% endif %}>
                                                 <span class="source-card-header">
                                                     <span class="source-logo-tile" aria-hidden="true">
                                                         {% with logo=link.articleid.publisherid.logourl|publisher_logo %}
@@ -207,6 +253,21 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                                                     {% endwith %}
                                                 </span>
                                                 <strong class="source-title" title="{{ link.articleid.title }}">{{ link.articleid.title }}</strong>
+                                                {% if link.articleid.ispaywalled is True %}
+                                                    <span class="source-badges">
+                                                        <span class="source-badge source-badge--paywall" title="This article may require a subscription.">
+                                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                                                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                                                 stroke-linejoin="round" aria-hidden="true">
+                                                                <rect x="5" y="10" width="14" height="11" rx="2" />
+                                                                <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+                                                            </svg>
+                                                            Paywall
+                                                        </span>
+                                                        <span id="paywall-{{ forloop.parentloop.counter }}-{{ forloop.counter }}" hidden>This article may require a subscription.</span>
+                                                    </span>
+                                                {% endif %}
+                                                <span class="source-footer">
                                                 {% with published=link.articleid.datepublished %}
                                                     {% if published %}
                                                         <span class="source-date">
@@ -219,7 +280,17 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                                                         </span>
                                                     {% endif %}
                                                 {% endwith %}
+                                                </span>
                                             </a>
+                                            <button type="button" class="source-copy"
+                                                    aria-label="Copy source link" title="Copy source link">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+                                                     stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                                    <rect x="3" y="8" width="13" height="13" rx="3" />
+                                                    <path d="M8 8V6a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-2" />
+                                                </svg>
+                                            </button>
+                                            <span class="source-copy-status" role="status" aria-atomic="true"></span>
                                         </li>
                                     {% endfor %}
                                 </ul>

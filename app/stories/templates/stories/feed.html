@@ -4,7 +4,7 @@ Reel News team: Renders story cards, saved stories, and feed navigation.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 External assets: Google Fonts and an Unsplash fallback image are credited inline.
 External assets: verified Lucide icon matches and unresolved SVG sources are marked inline.
-{% endcomment %}{% load static %}
+{% endcomment %}{% load static share_preview %}
 <!DOCTYPE html>
 <html lang="en"{% if saved_only %} class="saved-stories-document"{% endif %}>
 <head>
@@ -21,6 +21,10 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     <title>Reel News</title>
+    {% if request and not saved_only and not feed_unavailable %}
+        {% url "feed" as feed_url %}
+        {% share_preview request feed_url %}
+    {% endif %}
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
