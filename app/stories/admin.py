@@ -71,7 +71,8 @@ class TagAdmin(admin.ModelAdmin):
     form = TagAdminForm
     
     # Show tag information in the Admin list.
-    list_display = ("tagid", "name", "description")
+    list_display = ("tagid", "name", "type", "description")
+    list_filter = ("type",)
 
     # Allow administrators to search tags by name.
     search_fields = ("name",)
@@ -701,11 +702,11 @@ class StoryAdmin(admin.ModelAdmin):
             )},
         ),
         (
-            "Story Tags",
+            "Story Topics and Tags",
             {
                 "classes": ["collapse"],
                 "fields": ("tags",),
-                "description": "Assign categories and topics to this story.",
+                "description": "Assign broad topics and specific tags to this story.",
             },
         ),
         (

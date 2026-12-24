@@ -942,12 +942,12 @@ class StoryDetailViewTests(SimpleTestCase):
     # Story Detail Rendering Tests
     # ---------------------------------------------------------
 
-    def render_detail_with_tags(self, names, revision_num=None):
+    def render_detail_with_tags(self, names, revision_num=None, tags=()):
         self.story.imageurl = None
-        self.story.tag_links.values_list.return_value = names
+        self.story.tag_links.values_list.return_value = [("topic", name) for name in names] + [("tag", name) for name in tags]
         self.revision.datecreated = None
         story_detail(self.create_request(), story_id=10, revision_num=revision_num)
-        self.story.tag_links.values_list.assert_called_once_with("tagid__name", flat=True)
+        self.story.tag_links.values_list.assert_called_once_with("tagid__type", "tagid__name")
         _, template, context = self.mock_render.call_args.args
         return render_to_string(template, context)
 
@@ -978,6 +978,18 @@ class StoryDetailViewTests(SimpleTestCase):
                         self.assertInHTML(f'<a href="{latest_url}">View Latest Version &rarr;</a>', before_headline)
                         if status == "Archived":
                             self.assertLess(html.index("Archived story"), html.index("Viewing a previous version"))
+
+    def test_topic_and_tag_sections(self):
+        html = self.render_detail_with_tags(["Technology"], tags=["Nvidia", " AI ", " "])
+        self.assertInHTML('<ul class="story-tags" id="story-tags" aria-label="Story tags"><li>AI</li><li>Nvidia</li></ul>', html)
+        self.assertNotIn("tag-toggle-item", html)
+        self.assertLess(html.index("story-topics"), html.index("story-tags"))
+        self.assertLess(html.index("story-tags"), html.index("story-actions"))
+
+    def test_tags_without_topics(self):
+        html = self.render_detail_with_tags([], tags=["Nvidia"])
+        self.assertNotIn("story-topics", html)
+        self.assertIn("story-tags", html)
 
     def test_topics_are_sorted_trimmed_and_noninteractive(self):
         html = self.render_detail_with_tags(["World", "", " arts & culture ", None, "Health", "  "])
@@ -1028,6 +1040,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1061,6 +1074,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1161,6 +1175,7 @@ class StoryDetailViewTests(SimpleTestCase):
                         "story": self.story,
                         "revision": self.revision,
                         "sources": [],
+                        "topics": [],
                         "tags": [],
                         "is_historical": False,
                         "version_num": 1,
@@ -1256,6 +1271,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": sources,
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1421,6 +1437,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": historical_revision,
                 "sources": sources,
+                "topics": [],
                 "tags": [],
                 "is_historical": True,
                 "version_num": 2,

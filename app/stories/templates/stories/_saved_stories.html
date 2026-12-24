@@ -4,7 +4,7 @@ Reel News team: Renders saved-story cards and their empty state.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 {% endcomment %}<main class="saved-stories" data-saved-user="{{ request.user.pk|default_if_none:'' }}" aria-labelledby="saved-stories-title">
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
-    <div class="saved-heading">
+    <div class="saved-heading" aria-live="polite">
         <h1 id="saved-stories-title">Saved Stories</h1>
         {% if search_query %}
             <span>{{ stories|length }} of {{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
@@ -28,17 +28,17 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
                placeholder="{{ search_scope.selected.2 }}" enterkeyhint="search" autocomplete="off"
                aria-controls="saved-recent-searches">
         <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}" aria-label="Clear search" title="Clear search">×</a>
-        <input type="hidden" name="scope" value="{{ search_scope.key }}">
+        <input type="hidden" name="scope" value="{{ search_scope.keys|join:',' }}">
         <details class="saved-scope">
-            <summary aria-label="Search within {{ search_scope.selected.0 }}">
-                {% if search_scope.key == "all" %}All{% else %}{{ search_scope.selected.0 }}{% endif %}
+            <summary aria-label="Search within {{ search_scope.keys|join:', ' }}">
+                <span>{% if 'all' in search_scope.keys %}All{% elif search_scope.keys|length == 1 %}{{ search_scope.selected.0 }}{% else %}{{ search_scope.keys|length }} fields{% endif %}</span>
                 <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </summary>
             <div class="scope-options">
                 <div>Search within</div>
                 {% for key, option in search_scope.options.items %}
                     <button type="button" data-scope="{{ key }}" data-placeholder="{{ option.2 }}"
-                            aria-pressed="{% if search_scope.key == key %}true{% else %}false{% endif %}">
+                            role="checkbox" aria-checked="{% if key in search_scope.keys %}true{% else %}false{% endif %}">
                         <strong>{{ option.0 }}</strong>
                         <small>{{ option.1 }}</small>
                     </button>

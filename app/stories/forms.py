@@ -369,6 +369,11 @@ class TagAdminForm(forms.ModelForm):
         return name
 
 
+class StoryTagChoices(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj):
+        return f"{obj.get_type_display()} — {obj}"
+
+
 class StoryAdminForm(forms.ModelForm):
     """
     Add an editable review feedback field to the Story Admin form.
@@ -405,12 +410,12 @@ class StoryAdminForm(forms.ModelForm):
 
     # Allow administrators to assign multiple tags to a story.
     # The available choices come from the Tag table.
-    tags = forms.ModelMultipleChoiceField(
-        queryset=Tag.objects.all().order_by("name"),
+    tags = StoryTagChoices(
+        queryset=Tag.objects.order_by("-type", "name"),
         widget=forms.SelectMultiple(attrs={"size": 8}),
         required=False,
-        label="Story Tags",
-        help_text="Hold Ctrl (or Cmd on Mac) to select multiple tags.",
+        label="Topics and tags",
+        help_text="Hold Ctrl (or Cmd on Mac) to select multiple topics and tags.",
     )
 
     class Meta:

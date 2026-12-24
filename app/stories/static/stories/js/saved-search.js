@@ -65,14 +65,75 @@
     const picker = form.querySelector(".saved-scope");
     const choices = [...picker.querySelectorAll("[data-scope]")];
     const labels = new Map(choices.map(button => [button.dataset.scope, button.querySelector("strong").textContent]));
-    function applyScope(key) {
-        const choice = choices.find(button => button.dataset.scope === key);
-        scope.value = key;
-        input.placeholder = choice.dataset.placeholder;
-        picker.open = false;
-        form.requestSubmit();
+    const fields = [...labels.keys()].filter(key => key !== "all");
+    function normalize(keys) {
+        const selected = fields.filter(key => keys.includes(key));
+        return keys.includes("all") || !selected.length || selected.length === fields.length
+            ? ["all"] : selected;
     }
-    choices.forEach(button => button.addEventListener("click", () => applyScope(button.dataset.scope)));
+    function showScopes(keys) {
+        const selected = normalize(keys);
+        scope.value = selected.join(",");
+        const summary = picker.querySelector("summary");
+        const names = selected.map(key => labels.get(key));
+        summary.setAttribute("aria-label", "Search within " + names.join(", "));
+        summary.querySelector("span").textContent = selected.length > 1
+            ? selected.length + " fields" : (scope.value === "all" ? "All" : names[0]);
+        for (const button of choices) {
+            button.setAttribute("aria-checked", String(selected.includes(button.dataset.scope)));
+            if (button.dataset.scope === (selected.length > 1 ? "all" : scope.value)) {
+                input.placeholder = button.dataset.placeholder;
+            }
+        }
+    }
+
+    // Keep the picker and keyboard focus in place while Django renders matching cards.
+    let pending;
+    async function refreshResults() {
+        pending?.abort();
+        const controller = new AbortController();
+        pending = controller;
+        const url = new URL(location.href);
+        for (const [name, value] of new FormData(form)) url.searchParams.set(name, value);
+        const grid = page.querySelector(".saved-stories-grid");
+        grid.setAttribute("aria-busy", "true");
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            const html = new DOMParser().parseFromString(await response.text(), "text/html");
+            if (controller.signal.aborted) return;
+            const next = html.querySelector(".saved-stories");
+            if (!response.ok || next?.dataset.savedUser !== user) {
+                location.assign(url);
+                return;
+            }
+            grid.replaceChildren(...next.querySelector(".saved-stories-grid").children);
+            page.querySelector(".saved-heading span").textContent = next.querySelector(".saved-heading span").textContent;
+            for (const selector of [".saved-search a", ".saved-sort-options a"]) {
+                const links = next.querySelectorAll(selector);
+                page.querySelectorAll(selector).forEach((link, i) => link.href = links[i].href);
+            }
+            grid.dispatchEvent(new CustomEvent("saved-results", { bubbles: true }));
+            history.replaceState(history.state, "", url);
+            input.defaultValue = url.searchParams.get("q");
+            save();
+            updateLinks();
+            remember(input.defaultValue.trim());
+        } catch (error) {
+            if (!controller.signal.aborted) location.assign(url);
+        } finally {
+            if (pending === controller) grid.removeAttribute("aria-busy");
+        }
+    }
+    window.addEventListener("pagehide", () => pending?.abort());
+    choices.forEach(button => button.addEventListener("click", () => {
+        const key = button.dataset.scope;
+        const selected = new Set(scope.value.split(","));
+        selected.delete("all");
+        if (selected.has(key)) selected.delete(key);
+        else selected.add(key);
+        showScopes([...selected]);
+        refreshResults();
+    }));
     picker.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             picker.open = false;
@@ -91,9 +152,8 @@
     document.addEventListener("click", dismissPicker);
     document.addEventListener("focusin", dismissPicker);
     window.addEventListener("pageshow", () => {
-        const selected = picker.querySelector('[aria-pressed="true"]');
-        scope.value = selected.dataset.scope;
-        input.placeholder = selected.dataset.placeholder;
+        const params = new URLSearchParams(location.search);
+        showScopes(params.getAll("scope").flatMap(value => value.split(",")));
         input.value = input.defaultValue;
     });
     const panel = page.querySelector(".saved-recent");
@@ -102,7 +162,8 @@
     const recent = read("recent", user);
     let items = Array.isArray(recent) ? recent
         .map(item => typeof item === "string" ? { query: item, scope: "all" } : item)
-        .filter(item => typeof item?.query === "string" && item.query.trim() && labels.has(item.scope))
+        .filter(item => typeof item?.query === "string" && item.query.trim() && typeof item.scope === "string")
+        .map(item => ({ query: item.query, scope: normalize(item.scope.split(",")).join(",") }))
         .slice(0, 5) : [];
 
     function close() {
@@ -118,12 +179,13 @@
             select.append(panel.querySelector("template").content.cloneNode(true), item.query);
             if (item.scope !== "all") {
                 const label = document.createElement("small");
-                label.textContent = labels.get(item.scope);
+                label.textContent = item.scope.split(",").map(key => labels.get(key)).join(", ");
                 select.append(label);
             }
             select.addEventListener("click", () => {
                 input.value = item.query;
-                applyScope(item.scope);
+                showScopes(item.scope.split(","));
+                form.requestSubmit();
             });
             const remove = document.createElement("button");
             remove.type = "button";
@@ -140,13 +202,16 @@
         }
         panel.hidden = Boolean(input.value.trim()) || !items.length;
     }
-    form.addEventListener("submit", () => {
-        const query = input.value.trim();
+    function remember(query) {
         if (query) {
             const others = items.filter(item => item.scope !== scope.value || item.query.toLowerCase() !== query.toLowerCase());
             items = [{ query, scope: scope.value }, ...others].slice(0, 5);
             write("recent", user, items);
         }
+    }
+    form.addEventListener("submit", () => {
+        pending?.abort();
+        remember(input.value.trim());
     });
     clear.addEventListener("click", () => {
         items = [];

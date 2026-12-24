@@ -5,11 +5,11 @@
 
 document.addEventListener("DOMContentLoaded", () => {
     // Retrieve all bookmark buttons on the page.
-    const buttons = document.querySelectorAll(".bookmark-button[data-add-url]");
+    const buttons = () => document.querySelectorAll(".bookmark-button[data-add-url]");
     const isSavedPage = document.querySelector(".saved-stories") !== null;
 
     // No bookmark functionality is needed if no buttons exist.
-    if (buttons.length === 0) {
+    if (!isSavedPage && buttons().length === 0) {
         return;
     }
 
@@ -26,7 +26,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         // Refresh the bookmark state of each button.
-        const bookmarkStates = await Promise.all(Array.from(buttons, async (button) => {
+        const bookmarkStates = await Promise.all(Array.from(buttons(), async (button) => {
             // Prevent interactions while retrieving the current state.
             button.disabled = true;
 
@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // Attach a click handler to each bookmark button.
-    buttons.forEach((button) => {
+    function bindBookmark(button) {
         button.addEventListener("click", async () => {
 
             // Determine whether the story is currently bookmarked.
@@ -133,5 +133,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 button.disabled = false;
             }
         });
-    });
+    }
+    buttons().forEach(bindBookmark);
+    if (isSavedPage) {
+        document.addEventListener("saved-results", () => buttons().forEach(bindBookmark));
+    }
 });

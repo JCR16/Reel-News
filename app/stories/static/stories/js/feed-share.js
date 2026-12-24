@@ -36,11 +36,15 @@ function bindLinkCopy(button, status, getUrl, { success, failure, duration, stor
     });
 }
 
-document.querySelectorAll(".article-share").forEach((share) => {
+function bindStoryShare(share) {
     const button = share.querySelector(".share-button");
     bindLinkCopy(button, share.querySelector(".article-share-status"),
         () => new URL(button.dataset.shareUrl, window.location.origin).href,
         { success: "Link copied", failure: "Couldn’t copy link", duration: 2500, storyFeed: share.closest(".feed") });
+}
+document.querySelectorAll(".article-share").forEach(bindStoryShare);
+document.addEventListener("saved-results", event => {
+    event.target.querySelectorAll(".article-share").forEach(bindStoryShare);
 });
 
 document.querySelectorAll(".source-copy").forEach((button) => {

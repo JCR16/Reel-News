@@ -30,8 +30,10 @@ class SavedSearchTests(PublicStoryTestCase):
             Bookmark.objects.using(db).create(userid=other if pk == 3 else reader, storyid_id=pk)
         self.revisions.create(storyid_id=1, revisionnum=2, headline="Confidential", status="Draft")
         for name in ("Environment", "Environmental policy"):
-            tag = Tag.objects.using(db).create(name=name)
+            tag = Tag.objects.using(db).create(name=name, type=Tag.Type.TOPIC)
             StoryTag.objects.using(db).create(storyid_id=1, tagid=tag)
+        specific = Tag.objects.using(db).create(name="Biodiversity")
+        StoryTag.objects.using(db).create(storyid_id=1, tagid=specific)
         for number, name in ((1, "Daily Journal"), (2, "Private Press")):
             publisher = Publisher.objects.using(db).create(name=name)
             article = Article.objects.using(db).create(publisherid=publisher)
@@ -43,7 +45,7 @@ class SavedSearchTests(PublicStoryTestCase):
         return response
 
     def test_scopes_only_match_the_selected_field(self):
-        terms = {"headline": "cEaN", "summary": "RAL re", "topic": "vIron", "publisher": "LY jou"}
+        terms = {"headline": "cEaN", "summary": "RAL re", "topic": "vIron", "tag": "diVers", "publisher": "LY jou"}
         for scope in terms:
             for field, term in terms.items():
                 with self.subTest(scope=scope, field=field):
@@ -55,8 +57,25 @@ class SavedSearchTests(PublicStoryTestCase):
         self.assertContains(self.search("reefs", scope="invalid"), 'name="scope" value="all"')
         self.assertContains(self.search("private press", scope="publisher"), "0 of 2 stories")
 
+    def test_multiple_scopes_use_or_and_keep_other_fields_out(self):
+        for term in ("coral", "journal"):
+            response = self.search(term, scope="publisher,summary")
+            self.assertContains(response, "1 of 2 stories")
+            self.assertContains(response, "2 fields")
+            self.assertContains(response, 'name="scope" value="summary,publisher"')
+        self.assertContains(self.search("ocean", scope="topic,tag"), "0 of 2 stories")
+        for term in ("environment", "diversity"):
+            self.assertContains(self.search(term, scope=["topic", "tag"]), "1 of 2 stories")
+
+    def test_scope_normalization(self):
+        for scope in ("", "bad", "all,topic", "headline,summary,publisher,tag,topic"):
+            self.assertContains(self.search("ocean", scope=scope), 'name="scope" value="all"')
+        response = self.search("ocean", scope="topic,topic,bad")
+        self.assertContains(response, 'name="scope" value="topic"')
+        self.assertContains(response, "0 of 2 stories")
+
     def test_partial_matches_across_published_fields_without_duplicates(self):
-        for query in ("  cEaN ", "RAL re", "vIron", "LY jou"):
+        for query in ("  cEaN ", "RAL re", "vIron", "LY jou", "diVers"):
             with self.subTest(query=query):
                 response = self.search(query)
                 self.assertEqual([row["id"] for row in response.context["stories"]], [1])

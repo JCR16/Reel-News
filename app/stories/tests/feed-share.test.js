@@ -36,7 +36,7 @@ function setup(writeText, story = false) {
             setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
             clearTimeout(fn) { timers.delete(fn); },
         },
-        document: { querySelectorAll(selector) {
+        document: { addEventListener() {}, querySelectorAll(selector) {
             if (story) return selector === ".article-share" ? [card] : [];
             return selector === ".source-copy" ? [button] : [];
         } },

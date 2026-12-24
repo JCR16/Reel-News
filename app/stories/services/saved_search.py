@@ -2,20 +2,25 @@
 
 from django.db.models import Exists, OuterRef, Q
 
-from stories.models import RevisionArticle, StoryRevision, StoryTag
+from stories.models import RevisionArticle, StoryRevision, StoryTag, Tag
 
 SCOPES = {
     "all": ("All fields", "Search across all searchable attributes", "Search saved stories…"),
     "headline": ("Headline", "Search story headlines", "Search headlines…"),
     "summary": ("Summary", "Search story summaries", "Search summaries…"),
     "publisher": ("Publisher", "Search associated publisher names", "Search publishers…"),
-    "topic": ("Topic", "Search assigned story tags", "Search topics…"),
+    "topic": ("Topic", "Search assigned story topics", "Search topics…"),
+    "tag": ("Tag", "Search assigned story tags", "Search tags…"),
 }
 
 
 def saved_scope(params):
-    scope = params.get("scope")
-    return scope if scope in SCOPES else "all"
+    # Accept repeated parameters and older single values. Use a stable order for history.
+    requested = {key for value in params.getlist("scope") for key in value.split(",")}
+    keys = [key for key in SCOPES if key in requested and key != "all"]
+    if "all" in requested or not keys or len(keys) == len(SCOPES) - 1:
+        return ["all"]
+    return keys
 
 
 def published_bookmark_revisions():
@@ -26,7 +31,7 @@ def published_bookmark_revisions():
     )
 
 
-def search_saved_stories(bookmarks, query, scope="all"):
+def search_saved_stories(bookmarks, query, scopes=("all",)):
     tags = StoryTag.objects.filter(storyid_id=OuterRef("storyid_id"), tagid__name__icontains=query)
     sources = RevisionArticle.objects.filter(
         storyid_id=OuterRef("storyid_id"),
@@ -37,11 +42,12 @@ def search_saved_stories(bookmarks, query, scope="all"):
         "headline": Q(headline__icontains=query),
         "summary": Q(summary__icontains=query),
         "publisher": Q(Exists(sources)),
-        "topic": Q(Exists(tags)),
+        "topic": Q(Exists(tags.filter(tagid__type=Tag.Type.TOPIC))),
+        "tag": Q(Exists(tags.filter(tagid__type=Tag.Type.TAG))),
     }
     match = Q()
     for key, condition in conditions.items():
-        if scope in ("all", key):
+        if "all" in scopes or key in scopes:
             match |= condition
     matching_revision = published_bookmark_revisions().filter(match)
     return bookmarks.filter(Exists(matching_revision))
