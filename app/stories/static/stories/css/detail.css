@@ -639,16 +639,51 @@ body.detail-page {
   color: #A8BFD3;
 }
 
-.story-overview .story-topics {
+.story-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.story-labels > div {
+  min-width: 0;
+}
+
+@media (min-width: 600px) {
+  .story-labels {
+    flex-direction: row;
+    gap: 16px;
+  }
+
+  .story-labels > div:first-child:not(:only-child) {
+    max-width: 40%;
+  }
+
+  .story-labels > div + div {
+    flex: 1;
+    padding-left: 16px;
+    border-left: 1px solid rgba(181, 198, 217, 0.28);
+  }
+}
+
+.story-label-heading {
+  margin-bottom: 5px;
+  color: #c9ccd3;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.story-overview :is(.story-topics, .story-tags) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin: 0 0 14px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.story-topics > li {
+:is(.story-topics, .story-tags) > li {
   max-width: 100%;
   box-sizing: border-box;
   padding: 3px 10px;
@@ -659,6 +694,57 @@ body.detail-page {
   font-size: 0.8125rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.story-tags > li {
+  background: rgba(181, 198, 217, 0.06);
+  border-color: rgba(181, 198, 217, 0.28);
+  color: #b5c6d9;
+  font-size: 12px;
+}
+
+.story-tags > .tag-toggle-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.tag-toggle-item button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #75b6ff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tag-toggle-item button::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+
+.tag-toggle-item button[aria-expanded="true"]::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
+.tag-toggle-item button:is(:hover, :focus-visible) {
+  color: #add5ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tag-toggle-item button:focus-visible {
+  outline: 2px solid #75b6ff;
+  outline-offset: 2px;
 }
 
 .story-actions .history-button {

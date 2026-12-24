@@ -338,6 +338,13 @@ class Tag(models.Model):
     Examples: Politics, Technology, World News.
     """
 
+    # Both kinds share the existing story_tag relationship.
+    class Type(models.TextChoices):
+        TOPIC = "topic", "Topic"
+        TAG = "tag", "Tag"
+
+    type = models.CharField(max_length=10, choices=Type.choices, default=Type.TAG)
+
     # PostgreSQL automatically generates unique tag IDs.
     tagid = models.AutoField(
         db_column="tagID",

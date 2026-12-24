@@ -10,8 +10,42 @@ from django.db.models.functions import Coalesce, Lower, Trim
 from django.http import Http404
 from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
-from .models import Story, StoryRevision, RevisionArticle
+from .models import Story, StoryRevision, RevisionArticle, Tag
+from .services.saved_search import SCOPES, published_bookmark_revisions, saved_scope, search_saved_stories
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
+
+
+SAVED_SORTS = {
+    "saved": ("Date saved", "saved_date", "Newest", "Oldest"),
+    "updated": ("Last updated", "revision_date", "Newest", "Oldest"),
+    "headline": ("Headline", "headline", "Z–A", "A–Z"),
+    "sources": ("Source count", "source_count", "Most", "Fewest"),
+}
+
+
+def _sort_saved(stories, query):
+    sort = query.get("sort", "saved")
+    direction = query.get("direction", "asc" if sort == "headline" else "desc")
+    if sort not in SAVED_SORTS or direction not in ("asc", "desc"):
+        sort, direction = "saved", "desc"
+    label, field, descending, ascending = SAVED_SORTS[sort]
+
+    reverse = direction == "desc"
+
+    def sort_key(story):
+        item = story[field]
+        if field == "headline":
+            item = (item or "").strip().casefold() or None
+        missing = item is None
+        return (not missing if reverse else missing, item)
+
+    # Stable passes keep ties in ID order and missing values last in either direction.
+    stories.sort(key=lambda story: story["id"])
+    stories.sort(key=sort_key, reverse=reverse)
+    return {
+        "options": SAVED_SORTS, "key": sort, "direction": direction,
+        "label": label, "order": descending if reverse else ascending,
+    }
 
 
 def feed(request):
@@ -20,12 +54,22 @@ def feed(request):
         if saved_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         stories = _load_feed_stories(request, saved_only=saved_only)
+        query = request.GET.get("q", "").strip() if saved_only else ""
+        total = get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count() if query else len(stories)
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
     context = {"stories": stories}
     if saved_only:
         context["saved_only"] = True
+        context["search_query"] = query
+        scopes = saved_scope(request.GET)
+        context["search_scope"] = {
+            "keys": scopes, "options": SCOPES,
+            "selected": SCOPES[scopes[0]] if len(scopes) == 1 else SCOPES["all"],
+        }
+        context["saved_total"] = total
+        context["sorting"] = _sort_saved(stories, request.GET)
     return render(request, "stories/feed.html", context)
 
 
@@ -42,9 +86,13 @@ def _load_feed_stories(request, *, saved_only=False):
     if saved_only:
         # The bookmark service includes publicly accessible archived stories
         # and orders bookmarks from newest to oldest.
+        bookmarks = get_bookmarks(request.user)
+        query = request.GET.get("q", "").strip()
+        if query:
+            bookmarks = search_saved_stories(bookmarks, query, saved_scope(request.GET))
         story_entries = (
             (bookmark.storyid, bookmark.datecreated)
-            for bookmark in get_bookmarks(request.user)
+            for bookmark in bookmarks
         )
     else:
         stories = Story.objects.filter(
@@ -225,12 +273,13 @@ def story_detail(request, story_id, revision_num=None):
         "articleid_id",
     )
 
-    # Tags belong to the story across all published versions. Fetch names in one join.
-    names = story.tag_links.values_list("tagid__name", flat=True)
-    tags = sorted(
-        (name.strip() for name in names if name and name.strip()),
-        key=lambda name: (name.casefold(), name),
-    )
+    # All revisions share the story's assignments. Fetch both kinds in one join.
+    groups = {Tag.Type.TOPIC: [], Tag.Type.TAG: []}
+    for kind, name in story.tag_links.values_list("tagid__type", "tagid__name"):
+        if name and name.strip():
+            groups[kind].append(name.strip())
+    for names in groups.values():
+        names.sort(key=lambda name: (name.casefold(), name))
 
     # Only authenticated users can bookmark stories.
     can_bookmark = request.user.is_authenticated
@@ -243,7 +292,8 @@ def story_detail(request, story_id, revision_num=None):
 
     return render(request, "stories/detail.html", {
         "story": story,
-        "tags": tags,
+        "topics": groups[Tag.Type.TOPIC],
+        "tags": groups[Tag.Type.TAG],
         "revision": revision,
         "sources": sources,
         "is_historical": is_historical,

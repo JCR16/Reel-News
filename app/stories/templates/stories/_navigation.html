@@ -18,7 +18,7 @@
         Topics
     </button>
     {% if not feed_unavailable and user.is_authenticated %}
-    <a class="navigation-pill-item" href="{% url 'feed' %}?filter=saved"{% if active == "saved" %} aria-current="page"{% endif %}>
+    <a class="navigation-pill-item" href="{% url 'feed' %}?filter=saved" data-saved-return="{{ user.pk }}"{% if active == "saved" %} aria-current="page"{% endif %}>
     {% elif not feed_unavailable %}
     <button class="navigation-pill-item" type="button" popovertarget="saved-account-prompt">
     {% else %}

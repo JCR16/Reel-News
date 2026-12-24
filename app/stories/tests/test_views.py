@@ -16,9 +16,47 @@ from django.urls import reverse, resolve
 from django.utils.functional import SimpleLazyObject
 
 from stories.models import Story, StoryRevision
-from stories.views import feed, story_detail, story_history
+from stories.views import _sort_saved, feed, story_detail, story_history
 
 User = get_user_model()
+
+
+class SavedSortTests(SimpleTestCase):
+    def test_sort_orders_nulls_and_ties(self):
+        early, late = datetime(2026, 1, 1), datetime(2026, 2, 1)
+        rows = [
+            dict(id=3, headline="apple", saved_date=late, revision_date=early, source_count=0),
+            dict(id=2, headline="Banana", saved_date=early, revision_date=late, source_count=3),
+            dict(id=1, headline="APPLE", saved_date=late, revision_date=early, source_count=0),
+            dict(id=4, headline=None, saved_date=None, revision_date=None, source_count=1),
+        ]
+        for key, asc, desc in (
+            ("saved", [2, 1, 3, 4], [1, 3, 2, 4]),
+            ("updated", [1, 3, 2, 4], [2, 1, 3, 4]),
+            ("headline", [1, 3, 2, 4], [2, 1, 3, 4]),
+            ("sources", [1, 3, 4, 2], [2, 4, 1, 3]),
+        ):
+            for direction, expected in (("asc", asc), ("desc", desc)):
+                with self.subTest(key=key, direction=direction):
+                    _sort_saved(rows, {"sort": key, "direction": direction})
+                    self.assertEqual([row["id"] for row in rows], expected)
+        for params in ({}, {"sort": "private", "direction": "asc"}, {"sort": "sources", "direction": "bad"}):
+            _sort_saved(rows, params)
+            self.assertEqual([row["id"] for row in rows], [1, 3, 2, 4])
+
+    def test_links_keep_saved_and_repeated_parameters(self):
+        request = RequestFactory().get("/?filter=saved&sort=headline&tag=a&tag=b")
+        html = render_to_string("stories/_saved_stories.html", {
+            "sorting": _sort_saved([], request.GET), "stories": [{"id": 1}],
+        }, request=request)
+        self.assertIn("Headline <span>· A–Z</span>", html)
+        self.assertIn("filter=saved&amp;sort=updated&amp;tag=a&amp;tag=b&amp;direction=desc", html)
+        self.assertEqual(html.count('aria-current="true"'), 1)
+
+    def test_saved_sort_requires_login(self):
+        request = RequestFactory().get("/?filter=saved&sort=sources")
+        request.user = AnonymousUser()
+        self.assertEqual(feed(request).status_code, 302)
 
 
 
@@ -267,6 +305,20 @@ class ExpandedFeedViewTests(SimpleTestCase):
     def get_rendered_stories(self):
         context = self.mock_render.call_args.args[2]
         return context["stories"]
+
+    def test_saved_sort_uses_only_bookmarked_published_revisions(self):
+        request = self.factory.get("/?filter=saved&sort=sources&direction=desc")
+        request.user = self.user
+        stories = [self.create_story(10), self.create_story(20, status="Archived"), self.create_story(30)]
+        self.mock_get_bookmarks.return_value = [MagicMock(storyid=s, datecreated=None) for s in stories]
+        popular = self.create_revision("Archived", "Summary")
+        popular.source_count = 3
+        self.configure_feed([], [self.create_revision("Current", "Summary"), popular, None])
+        feed(request)
+        self.assertEqual([item["id"] for item in self.get_rendered_stories()], [20, 10])
+        for story in stories:
+            self.mock_filter.assert_any_call(storyid_id=story.storyid,
+                                             revisionnum=story.publishedrevisionnum, status="Published")
 
     def test_saved_feed_uses_the_users_bookmarks_in_bookmark_order(self):
         request = self.factory.get("/?filter=saved")
@@ -890,12 +942,12 @@ class StoryDetailViewTests(SimpleTestCase):
     # Story Detail Rendering Tests
     # ---------------------------------------------------------
 
-    def render_detail_with_tags(self, names, revision_num=None):
+    def render_detail_with_tags(self, names, revision_num=None, tags=()):
         self.story.imageurl = None
-        self.story.tag_links.values_list.return_value = names
+        self.story.tag_links.values_list.return_value = [("topic", name) for name in names] + [("tag", name) for name in tags]
         self.revision.datecreated = None
         story_detail(self.create_request(), story_id=10, revision_num=revision_num)
-        self.story.tag_links.values_list.assert_called_once_with("tagid__name", flat=True)
+        self.story.tag_links.values_list.assert_called_once_with("tagid__type", "tagid__name")
         _, template, context = self.mock_render.call_args.args
         return render_to_string(template, context)
 
@@ -926,6 +978,18 @@ class StoryDetailViewTests(SimpleTestCase):
                         self.assertInHTML(f'<a href="{latest_url}">View Latest Version &rarr;</a>', before_headline)
                         if status == "Archived":
                             self.assertLess(html.index("Archived story"), html.index("Viewing a previous version"))
+
+    def test_topic_and_tag_sections(self):
+        html = self.render_detail_with_tags(["Technology"], tags=["Nvidia", " AI ", " "])
+        self.assertInHTML('<ul class="story-tags" id="story-tags" aria-label="Story tags"><li>AI</li><li>Nvidia</li></ul>', html)
+        self.assertNotIn("tag-toggle-item", html)
+        self.assertLess(html.index("story-topics"), html.index("story-tags"))
+        self.assertLess(html.index("story-tags"), html.index("story-actions"))
+
+    def test_tags_without_topics(self):
+        html = self.render_detail_with_tags([], tags=["Nvidia"])
+        self.assertNotIn("story-topics", html)
+        self.assertIn("story-tags", html)
 
     def test_topics_are_sorted_trimmed_and_noninteractive(self):
         html = self.render_detail_with_tags(["World", "", " arts & culture ", None, "Health", "  "])
@@ -976,6 +1040,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1009,6 +1074,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": [],
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1109,6 +1175,7 @@ class StoryDetailViewTests(SimpleTestCase):
                         "story": self.story,
                         "revision": self.revision,
                         "sources": [],
+                        "topics": [],
                         "tags": [],
                         "is_historical": False,
                         "version_num": 1,
@@ -1204,6 +1271,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": self.revision,
                 "sources": sources,
+                "topics": [],
                 "tags": [],
                 "is_historical": False,
                 "version_num": 1,
@@ -1369,6 +1437,7 @@ class StoryDetailViewTests(SimpleTestCase):
                 "story": self.story,
                 "revision": historical_revision,
                 "sources": sources,
+                "topics": [],
                 "tags": [],
                 "is_historical": True,
                 "version_num": 2,

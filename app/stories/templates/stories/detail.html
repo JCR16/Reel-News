@@ -46,7 +46,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         <nav class="detail-navigation" aria-label="Story navigation">
 
             {% if request.GET.from == "saved" %}
-                <a class="back-link" href="{% url 'feed' %}?filter=saved">&larr; Back to Saved Stories</a>
+                <a class="back-link" href="{% url 'feed' %}?filter=saved" data-saved-return="{{ user.pk }}">&larr; Back to Saved Stories</a>
             {% else %}
                 <a class="back-link" id="back-to-feed" data-feed-return
                    href="{% url 'feed' %}">&larr; Back to Feed</a>
@@ -159,12 +159,35 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                     {% endif %}
                 </p>
 
-                {% if tags %}
-                    <ul class="story-topics" aria-label="Story topics">
-                        {% for tag in tags %}
-                            <li>{{ tag }}</li>
-                        {% endfor %}
-                    </ul>
+                {% if topics or tags %}
+                <div class="story-labels">
+                    {% if topics %}
+                    <div>
+                        <div class="story-label-heading">Topics</div>
+                        <ul class="story-topics" aria-label="Story topics">
+                            {% for topic in topics %}
+                                <li>{{ topic }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                    {% if tags %}
+                    <div>
+                        <div class="story-label-heading">Tags</div>
+                        <ul class="story-tags" id="story-tags" aria-label="Story tags">
+                            {% for tag in tags %}
+                                <li>{{ tag }}</li>
+                            {% endfor %}
+                            {% if tags|length > 3 %}
+                            <li class="tag-toggle-item" hidden>
+                                <button type="button" aria-expanded="false" aria-controls="story-tags"
+                                        aria-label="Show {{ tags|length|add:'-3' }} more tag{{ tags|length|add:'-3'|pluralize }}">+{{ tags|length|add:'-3' }} more</button>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
                 {% endif %}
 
                 <div class="story-actions">

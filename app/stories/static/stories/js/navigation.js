@@ -29,6 +29,21 @@ if (profileToggle && profilePopup) {
     });
 }
 
+const savedSort = document.querySelector(".saved-sort");
+if (savedSort) {
+    function closeOutside(event) {
+        if (!savedSort.contains(event.target)) savedSort.open = false;
+    }
+    document.addEventListener("click", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    savedSort.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && savedSort.open) {
+            savedSort.open = false;
+            savedSort.querySelector("summary").focus();
+        }
+    });
+}
+
 document.getElementById("refresh-feed")?.addEventListener("click", () => {
     window.location.reload();
 });

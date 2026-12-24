@@ -2,9 +2,89 @@
 Source Attribution
 Reel News team: Renders saved-story cards and their empty state.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
-{% endcomment %}<main class="saved-stories" aria-labelledby="saved-stories-title">
+{% endcomment %}<main class="saved-stories" data-saved-user="{{ request.user.pk|default_if_none:'' }}" aria-labelledby="saved-stories-title">
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
-    <h1 id="saved-stories-title">Saved Stories</h1>
+    <div class="saved-heading" aria-live="polite">
+        <h1 id="saved-stories-title">Saved Stories</h1>
+        {% if search_query %}
+            <span>{{ stories|length }} of {{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
+        {% else %}
+            <span>{{ stories|length }} stor{{ stories|length|pluralize:"y,ies" }}</span>
+        {% endif %}
+    </div>
+    {% if sorting %}
+    <div class="saved-tools">
+    <form class="saved-search" role="search" method="get" action="{% url 'feed' %}">
+        <input type="hidden" name="filter" value="saved">
+        <input type="hidden" name="sort" value="{{ sorting.key }}">
+        <input type="hidden" name="direction" value="{{ sorting.direction }}">
+        <button type="submit" aria-label="Search saved stories">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>
+        </button>
+        <input type="search" name="q" value="{{ search_query }}" aria-label="Search saved stories"
+               placeholder="{{ search_scope.selected.2 }}" enterkeyhint="search" autocomplete="off"
+               aria-controls="saved-recent-searches">
+        <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}" aria-label="Clear search" title="Clear search">×</a>
+        <input type="hidden" name="scope" value="{{ search_scope.keys|join:',' }}">
+        <details class="saved-scope">
+            <summary aria-label="Search within {{ search_scope.keys|join:', ' }}">
+                <span>{% if 'all' in search_scope.keys %}All{% elif search_scope.keys|length == 1 %}{{ search_scope.selected.0 }}{% else %}{{ search_scope.keys|length }} fields{% endif %}</span>
+                <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+            </summary>
+            <div class="scope-options">
+                <div>Search within</div>
+                {% for key, option in search_scope.options.items %}
+                    <button type="button" data-scope="{{ key }}" data-placeholder="{{ option.2 }}"
+                            role="checkbox" aria-checked="{% if key in search_scope.keys %}true{% else %}false{% endif %}">
+                        <strong>{{ option.0 }}</strong>
+                        <small>{{ option.1 }}</small>
+                    </button>
+                {% endfor %}
+            </div>
+        </details>
+    </form>
+    <details class="saved-sort">
+        <summary aria-label="Sort saved stories by {{ sorting.label }}, {{ sorting.order }}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 4v16m-3-3 3 3 3-3M10 5h12M10 10h8M10 15h4"/>
+            </svg>
+            {{ sorting.label }} <span>· {{ sorting.order }}</span>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+        </summary>
+        <div class="saved-sort-options">
+            {% for key, option in sorting.options.items %}
+                <div role="group" aria-label="{{ option.0 }}">
+                    <strong>{{ option.0 }}</strong>
+                    <a href="{% querystring filter='saved' sort=key direction='asc' %}"
+                       aria-label="{{ option.0 }}, {{ option.3 }}"
+                       {% if sorting.key == key and sorting.direction == 'asc' %}aria-current="true"{% endif %}>{{ option.3 }}</a>
+                    <a href="{% querystring filter='saved' sort=key direction='desc' %}"
+                       aria-label="{{ option.0 }}, {{ option.2 }}"
+                       {% if sorting.key == key and sorting.direction == 'desc' %}aria-current="true"{% endif %}>{{ option.2 }}</a>
+                </div>
+            {% endfor %}
+        </div>
+    </details>
+    <section id="saved-recent-searches" class="saved-recent" aria-label="Recent searches" hidden>
+        <div class="saved-recent-header">
+            <span>Recent searches</span>
+            <button type="button" data-clear-recent>Clear all</button>
+        </div>
+        <ul></ul>
+        <template id="recent-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4v5h5M3 9a9 9 0 1 1 0 6M12 7v5l3 2"/>
+            </svg>
+        </template>
+    </section>
+    </div>
+    {% endif %}
     <div class="saved-stories-grid">
         {% for story in stories %}
             <article class="saved-stories-card">
@@ -27,7 +107,11 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
                 </div>
             </article>
         {% empty %}
-            <p class="saved-stories-empty">Bookmark a story to find it here.</p>
+            {% if search_query %}
+                <p class="saved-stories-empty">No saved stories match “{{ search_query }}”. <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}">Clear search</a></p>
+            {% else %}
+                <p class="saved-stories-empty">Bookmark a story to find it here.</p>
+            {% endif %}
         {% endfor %}
     </div>
 </main>
