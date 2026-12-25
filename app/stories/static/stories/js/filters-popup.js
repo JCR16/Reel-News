@@ -3,11 +3,45 @@
     const popup = document.getElementById("filters-popup");
     if (!toggle || !popup) return;
 
-    // Keep selections local to this popup until actual story filtering is introduced.
+    const savedPage = document.querySelector(".saved-stories[data-saved-user]");
+    const savedUser = savedPage?.dataset.savedUser;
+    const storageKey = savedUser ? `reelNews.saved.filters.${savedUser}` : null;
     const selected = { topics: new Map(), tags: new Map() };
     const selectedCount = () => selected.topics.size + selected.tags.size;
     const activeCount = toggle.querySelector("[data-filters-active-count]");
     const doneCount = popup.querySelector("[data-filters-done-count]");
+
+    function readStoredFilters() {
+        if (!storageKey) return null;
+        try {
+            const value = JSON.parse(localStorage.getItem(storageKey));
+            return value && typeof value === "object" ? value : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function persistFilters() {
+        if (!storageKey) return;
+        try {
+            localStorage.setItem(storageKey, JSON.stringify({
+                topicIds: [...selected.topics.keys()],
+                tagIds: [...selected.tags.keys()],
+            }));
+        } catch {
+            // Browser storage is optional; the URL remains the source of truth.
+        }
+    }
+
+    function applyFilters() {
+        persistFilters();
+        document.dispatchEvent(new CustomEvent("saved-filters-change", {
+            detail: {
+                topicIds: [...selected.topics.keys()],
+                tagIds: [...selected.tags.keys()],
+            },
+        }));
+    }
 
     function renderSelection(kind) {
         const chosen = selected[kind];
@@ -43,12 +77,60 @@
         summary.textContent = chosen.size ? `${chosen.size} selected` : "All";
     }
 
+    function renderSelections() {
+        renderSelection("topics");
+        renderSelection("tags");
+        renderCounts();
+    }
+
     function renderCounts() {
         const count = selectedCount();
         activeCount.textContent = String(count);
         activeCount.hidden = count === 0;
         doneCount.textContent = count ? `· ${count} active ${count === 1 ? "filter" : "filters"}` : "";
     }
+
+    function clearAllSelections() {
+        selected.topics.clear();
+        selected.tags.clear();
+        renderSelections();
+        applyFilters();
+    }
+
+    const params = new URLSearchParams(location.search);
+    const hasUrlFilters = params.has("topic") || params.has("tag");
+    const storedFilters = readStoredFilters();
+    for (const [kind, parameter, storedKey] of [
+        ["topics", "topic", "topicIds"],
+        ["tags", "tag", "tagIds"],
+    ]) {
+        const options = popup.querySelector(`[data-filter-options="${kind}"]`);
+        const storedIds = Array.isArray(storedFilters?.[storedKey])
+            ? storedFilters[storedKey].map(String) : (storedFilters ? [] : null);
+        const requestedIds = hasUrlFilters ? params.getAll(parameter)
+            : storedIds ?? null;
+        for (const option of options.querySelectorAll("[data-filter-id]")) {
+            const id = option.dataset.filterId;
+            const checked = requestedIds === null
+                ? option.getAttribute("aria-checked") === "true"
+                : requestedIds.includes(id);
+            if (checked) selected[kind].set(id, option.dataset.filterName);
+        }
+    }
+    renderSelections();
+
+    if (hasUrlFilters) {
+        const normalizedUrl = new URL(location.href);
+        for (const [parameter, kind] of [["topic", "topics"], ["tag", "tags"]]) {
+            normalizedUrl.searchParams.delete(parameter);
+            for (const id of selected[kind].keys()) normalizedUrl.searchParams.append(parameter, id);
+        }
+        if (normalizedUrl.search !== location.search) {
+            history.replaceState(history.state, "", normalizedUrl);
+        }
+    }
+    persistFilters();
+    if (!hasUrlFilters && selectedCount()) applyFilters();
 
     function setOpen(open, restoreFocus = false) {
         popup.hidden = !open;
@@ -61,13 +143,7 @@
     toggle.addEventListener("click", () => setOpen(popup.hidden));
     popup.querySelector("[data-filters-close]").addEventListener("click", () => setOpen(false, true));
     popup.querySelector("[data-filters-done]").addEventListener("click", () => setOpen(false, true));
-    popup.querySelector("[data-filters-reset]").addEventListener("click", () => {
-        selected.topics.clear();
-        selected.tags.clear();
-        renderSelection("topics");
-        renderSelection("tags");
-        renderCounts();
-    });
+    popup.querySelector("[data-filters-reset]").addEventListener("click", clearAllSelections);
 
     for (const kind of ["topics", "tags"]) {
         const options = popup.querySelector(`[data-filter-options="${kind}"]`);
@@ -75,6 +151,7 @@
             selected[kind].clear();
             renderSelection(kind);
             renderCounts();
+            applyFilters();
         });
 
         const noMatches = document.createElement("p");
@@ -101,6 +178,7 @@
                 else selected[kind].set(id, option.dataset.filterName);
                 renderSelection(kind);
                 renderCounts();
+                applyFilters();
             });
         }
     }
@@ -118,6 +196,25 @@
     }
 
     document.addEventListener("click", event => {
+        const activeFilter = event.target.closest("[data-active-filter]");
+        if (activeFilter) {
+            event.preventDefault();
+            event.stopPropagation();
+            const kind = activeFilter.dataset.filterCategory;
+            if (kind in selected) {
+                selected[kind].delete(activeFilter.dataset.filterId);
+                renderSelection(kind);
+                renderCounts();
+                applyFilters();
+            }
+            return;
+        }
+        if (event.target.closest("[data-clear-active-filters]")) {
+            event.preventDefault();
+            event.stopPropagation();
+            clearAllSelections();
+            return;
+        }
         if (!popup.hidden && !popup.contains(event.target) && !toggle.contains(event.target)) {
             setOpen(false);
         }

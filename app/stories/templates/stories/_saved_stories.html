@@ -6,7 +6,7 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
     <div class="saved-heading" aria-live="polite">
         <h1 id="saved-stories-title">Saved Stories</h1>
-        {% if search_query %}
+        {% if search_query or filters_active %}
             <span>{{ stories|length }} of {{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
         {% else %}
             <span>{{ stories|length }} stor{{ stories|length|pluralize:"y,ies" }}</span>
@@ -18,6 +18,12 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
         <input type="hidden" name="filter" value="saved">
         <input type="hidden" name="sort" value="{{ sorting.key }}">
         <input type="hidden" name="direction" value="{{ sorting.direction }}">
+        {% for choice in selected_filter_choices.topic %}
+            <input type="hidden" name="topic" value="{{ choice.id }}">
+        {% endfor %}
+        {% for choice in selected_filter_choices.tag %}
+            <input type="hidden" name="tag" value="{{ choice.id }}">
+        {% endfor %}
         <button type="submit" aria-label="Search saved stories">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -85,6 +91,30 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
     </section>
     </div>
     {% endif %}
+    {% if filters_active %}
+    <div class="saved-active-filters" aria-label="Active filters" aria-live="polite">
+        <span class="saved-active-filter-label">Filters:</span>
+        <div class="saved-active-filter-list">
+            {% for choice in selected_filter_choices.topic %}
+            <button type="button" class="saved-active-filter saved-active-topic"
+                    data-active-filter data-filter-category="topics" data-filter-id="{{ choice.id }}"
+                    aria-label="Remove topic {{ choice.name }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M6 12h12M8 17h8"/></svg>
+                <span>{{ choice.name }}</span><span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
+            </button>
+            {% endfor %}
+            {% for choice in selected_filter_choices.tag %}
+            <button type="button" class="saved-active-filter saved-active-tag"
+                    data-active-filter data-filter-category="tags" data-filter-id="{{ choice.id }}"
+                    aria-label="Remove tag {{ choice.name }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1"/></svg>
+                <span>{{ choice.name }}</span><span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
+            </button>
+            {% endfor %}
+        </div>
+        <button type="button" class="saved-filter-clear-all" data-clear-active-filters>Clear all</button>
+    </div>
+    {% endif %}
     <div class="saved-stories-grid">
         {% for story in stories %}
             <article class="saved-stories-card">
@@ -107,8 +137,22 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
                 </div>
             </article>
         {% empty %}
-            {% if search_query %}
-                <p class="saved-stories-empty">No saved stories match “{{ search_query }}”. <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}">Clear search</a></p>
+            {% if search_query or filters_active %}
+                <p class="saved-stories-empty">
+                    {% if search_query and filters_active %}
+                        No saved stories match “{{ search_query }}” with the selected filters.
+                    {% elif search_query %}
+                        No saved stories match “{{ search_query }}”.
+                    {% else %}
+                        No saved stories match the selected filters.
+                    {% endif %}
+                    {% if filters_active %}
+                        <button type="button" data-clear-active-filters>Clear active filters</button>
+                    {% endif %}
+                    {% if search_query %}
+                        <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}">Clear search</a>
+                    {% endif %}
+                </p>
             {% else %}
                 <p class="saved-stories-empty">Bookmark a story to find it here.</p>
             {% endif %}

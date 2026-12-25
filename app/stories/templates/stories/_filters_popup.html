@@ -29,7 +29,8 @@
                 <div class="filter-selected" data-filter-selected="topics" aria-label="Selected topics"></div>
                 <div class="filters-options" role="group" aria-label="Available topics" data-filter-options="topics">
                     {% for choice in filter_choices.topic %}
-                    <button type="button" role="checkbox" aria-checked="false"
+                    <button type="button" role="checkbox"
+                            aria-checked="{% if choice.id in selected_filter_ids.topic %}true{% else %}false{% endif %}"
                             data-filter-id="{{ choice.id }}" data-filter-name="{{ choice.name|escape }}">
                         <span>{{ choice.name }}</span>
                     </button>
@@ -60,7 +61,8 @@
                 <div class="filter-selected" data-filter-selected="tags" aria-label="Selected tags"></div>
                 <div class="filters-options" role="group" aria-label="Available tags" data-filter-options="tags">
                     {% for choice in filter_choices.tag %}
-                    <button type="button" role="checkbox" aria-checked="false"
+                    <button type="button" role="checkbox"
+                            aria-checked="{% if choice.id in selected_filter_ids.tag %}true{% else %}false{% endif %}"
                             data-filter-id="{{ choice.id }}" data-filter-name="{{ choice.name|escape }}">
                         <span>{{ choice.name }}</span>
                     </button>

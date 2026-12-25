@@ -11,7 +11,13 @@ from django.http import Http404
 from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle, Tag
-from .services.saved_search import SCOPES, published_bookmark_revisions, saved_scope, search_saved_stories
+from .services.saved_search import (
+    SCOPES,
+    filter_stories_by_tags,
+    published_bookmark_revisions,
+    saved_scope,
+    search_saved_stories,
+)
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 
@@ -62,15 +68,42 @@ def _saved_filter_choices():
     return choices
 
 
+def _saved_filter_ids(params, choices):
+    selected = {}
+    for parameter, category in (("topic", Tag.Type.TOPIC), ("tag", Tag.Type.TAG)):
+        available = {choice["id"] for choice in choices[category]}
+        ids = []
+        for value in params.getlist(parameter):
+            try:
+                tag_id = int(value)
+            except (TypeError, ValueError):
+                continue
+            if tag_id > 0 and tag_id in available and tag_id not in ids:
+                ids.append(tag_id)
+        selected[category] = ids
+    return selected
+
+
 def feed(request):
     saved_only = request.GET.get("filter") == "saved"
     try:
         if saved_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
-        stories = _load_feed_stories(request, saved_only=saved_only)
-        query = request.GET.get("q", "").strip() if saved_only else ""
-        total = get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count() if query else len(stories)
         filter_choices = _saved_filter_choices() if saved_only else None
+        selected_filter_ids = _saved_filter_ids(request.GET, filter_choices) if saved_only else None
+        stories = _load_feed_stories(
+            request,
+            saved_only=saved_only,
+            selected_filter_ids=selected_filter_ids,
+        )
+        query = request.GET.get("q", "").strip() if saved_only else ""
+        filters_active = bool(
+            selected_filter_ids and any(selected_filter_ids.values())
+        )
+        total = (
+            get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count()
+            if query or filters_active else len(stories)
+        )
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
@@ -86,6 +119,15 @@ def feed(request):
         context["saved_total"] = total
         context["sorting"] = _sort_saved(stories, request.GET)
         context["filter_choices"] = filter_choices
+        context["selected_filter_ids"] = selected_filter_ids
+        context["selected_filter_choices"] = {
+            category: [
+                choice for choice in filter_choices[category]
+                if choice["id"] in selected_filter_ids[category]
+            ]
+            for category in (Tag.Type.TOPIC, Tag.Type.TAG)
+        }
+        context["filters_active"] = filters_active
     return render(request, "stories/feed.html", context)
 
 
@@ -97,7 +139,7 @@ def _revision_source_count():
     return Coalesce(Subquery(source_counts), 0)
 
 
-def _load_feed_stories(request, *, saved_only=False):
+def _load_feed_stories(request, *, saved_only=False, selected_filter_ids=None):
     bookmarked_ids = set()
     if saved_only:
         # The bookmark service includes publicly accessible archived stories
@@ -106,6 +148,12 @@ def _load_feed_stories(request, *, saved_only=False):
         query = request.GET.get("q", "").strip()
         if query:
             bookmarks = search_saved_stories(bookmarks, query, saved_scope(request.GET))
+        if selected_filter_ids:
+            bookmarks = filter_stories_by_tags(
+                bookmarks,
+                topic_ids=selected_filter_ids[Tag.Type.TOPIC],
+                tag_ids=selected_filter_ids[Tag.Type.TAG],
+            )
         story_entries = (
             (bookmark.storyid, bookmark.datecreated)
             for bookmark in bookmarks

@@ -76,6 +76,89 @@ html.saved-stories-document {
   white-space: nowrap;
 }
 
+.saved-active-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: -2px 12px;
+  color: #c8d4e1;
+  font-size: 12px;
+}
+
+.saved-active-filter-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.saved-active-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #263c53;
+  color: #bdd4eb;
+  font: 13px/1.4 Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.saved-active-filter svg {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.saved-active-filter > span:not(.saved-active-filter-remove) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-active-tag {
+  border-color: rgba(181, 198, 217, 0.28);
+  background: rgba(181, 198, 217, 0.06);
+  color: #b5c6d9;
+  font-size: 12px;
+}
+
+.saved-active-filter:is(:hover, :focus-visible) {
+  border-color: #80bfff;
+}
+
+.saved-active-filter-remove {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.saved-filter-clear-all {
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #75b6ff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.saved-filter-clear-all:hover {
+  color: #add5ff;
+  text-decoration: underline;
+}
+
 .saved-search {
   display: flex;
   flex: 1;
@@ -253,6 +336,15 @@ html.saved-stories-document {
 }
 .saved-stories-empty { overflow-wrap: anywhere; }
 .saved-stories-empty a { color: #a5d2ff; }
+.saved-stories-empty button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a5d2ff;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 @media (max-width: 520px) {
   .saved-tools { flex-wrap: wrap; }

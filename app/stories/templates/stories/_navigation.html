@@ -32,7 +32,7 @@
         {% if active == "saved" %}<span class="filters-active-count" data-filters-active-count hidden>0</span>{% endif %}
     </button>
     {% if active == "saved" %}
-        {% include "stories/_filters_popup.html" with filter_choices=filter_choices %}
+        {% include "stories/_filters_popup.html" with filter_choices=filter_choices selected_filter_ids=selected_filter_ids %}
     {% endif %}
     <button class="navigation-pill-item" id="feed-profile-toggle" type="button"
             {% if active == "profile" %}aria-current="page"{% endif %}

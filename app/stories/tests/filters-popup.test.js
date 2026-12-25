@@ -15,6 +15,13 @@ function createElement(attributes = {}) {
         getAttribute(name) { return this.attributes[name]; },
         addEventListener(name, listener) { listeners[name] = listener; },
         dispatch(name, event = {}) { listeners[name]?.(event); },
+        closest(selector) {
+            for (let node = this; node; node = node.parentNode) {
+                if (selector === "[data-active-filter]" && node.hasActiveFilter) return node;
+                if (selector === "[data-clear-active-filters]" && node.hasClearFilters) return node;
+            }
+            return null;
+        },
         append(...children) {
             for (const child of children) child.parentNode = this;
             this.children.push(...children);
@@ -35,7 +42,7 @@ function createElement(attributes = {}) {
     };
 }
 
-function setup() {
+function setup({ href = "https://example.test/?filter=saved", storedFilters = null } = {}) {
     const toggle = createElement();
     const activeCount = createElement();
     toggle.querySelector = () => activeCount;
@@ -64,6 +71,7 @@ function setup() {
     selectedHeaders.tags.hidden = true;
     const clearButtons = { topics: createElement(), tags: createElement() };
     const summaries = { topics: createElement(), tags: createElement() };
+    const resetButton = createElement();
     const doneCount = createElement();
     const contents = {};
     const sectionToggles = ["topics", "tags", "publication-date", "last-updated", "date-saved", "story-status"]
@@ -81,6 +89,7 @@ function setup() {
     popup.querySelector = selector => {
         if (selector.startsWith("#")) return contents[selector.slice(1)];
         if (selector === "[data-filters-done-count]") return doneCount;
+        if (selector === "[data-filters-reset]") return resetButton;
         if (selector === '[data-filter-options="topics"]') return options.topics;
         if (selector === '[data-filter-options="tags"]') return options.tags;
         if (selector === '[data-filter-selected-header="topics"]') return selectedHeaders.topics;
@@ -97,15 +106,42 @@ function setup() {
     };
 
     const documentListeners = {};
+    const savedPage = createElement();
+    savedPage.dataset = { savedUser: "reader" };
+    const storage = new Map();
+    if (storedFilters) storage.set("reelNews.saved.filters.reader", JSON.stringify(storedFilters));
+    const dispatchedEvents = [];
+    const location = new URL(href);
     const document = {
         getElementById: id => id === "filters-toggle" ? toggle : popup,
+        querySelector: () => savedPage,
         addEventListener: (name, listener) => { documentListeners[name] = listener; },
+        dispatchEvent: event => { dispatchedEvents.push(event); },
         createElement: () => createElement(),
     };
-    vm.runInNewContext(script, { document, Map });
+    const history = {
+        state: {},
+        replaceState(state, _title, url) {
+            this.state = state;
+            if (url) {
+                const normalized = new URL(url, location);
+                location.href = normalized.href;
+                location.search = normalized.search;
+            }
+        },
+    };
+    vm.runInNewContext(script, {
+        document, Map, URL, URLSearchParams, location, history,
+        localStorage: {
+            getItem: key => storage.get(key) ?? null,
+            setItem: (key, value) => storage.set(key, value),
+        },
+        CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } },
+    });
     return {
         toggle, popup, activeCount, topicsInput, choice, contents, sectionToggles,
         summaries, selectedPills, selectedHeaders, clearButtons, tagChoice, doneCount, documentListeners,
+        resetButton, storage, dispatchedEvents, location,
         getSearchFocusCount: () => searchFocusCount,
     };
 }
@@ -200,4 +236,78 @@ test("category clear only removes that category and preserves its search and ope
     assert.equal(state.summaries.tags.textContent, "1 selected");
     assert.equal(state.activeCount.textContent, "1");
     assert.equal(state.doneCount.textContent, "· 1 active filter");
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
+        topicIds: [], tagIds: ["8"],
+    });
+});
+
+test("saved filters restore per user when the URL has no filter parameters", () => {
+    const state = setup({ storedFilters: { topicIds: ["7"], tagIds: ["8"] } });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "true");
+    assert.equal(state.tagChoice.getAttribute("aria-checked"), "true");
+    assert.equal(state.activeCount.textContent, "2");
+    assert.deepEqual(JSON.parse(JSON.stringify(state.dispatchedEvents[0].detail)), {
+        topicIds: ["7"], tagIds: ["8"],
+    });
+});
+
+test("URL filters take precedence over local state and invalid IDs are discarded", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&tag=999",
+        storedFilters: { topicIds: [], tagIds: ["8"] },
+    });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "true");
+    assert.equal(state.tagChoice.getAttribute("aria-checked"), "false");
+    assert.equal(state.location.search, "?filter=saved&topic=7");
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
+        topicIds: ["7"], tagIds: [],
+    });
+});
+
+test("active filter removal only deselects its matching entry and keeps the popup state", () => {
+    const state = setup({ storedFilters: { topicIds: ["7"], tagIds: ["8"] } });
+    const topics = state.sectionToggles[0];
+    state.toggle.dispatch("click");
+    topics.dispatch("click");
+    state.topicsInput.value = "tech";
+
+    const pill = createElement();
+    pill.hasActiveFilter = true;
+    pill.dataset = { filterCategory: "topics", filterId: "7" };
+    const icon = createElement();
+    icon.parentNode = pill;
+    const event = {
+        target: icon,
+        preventDefault() {},
+        stopPropagation() {},
+    };
+    state.documentListeners.click(event);
+
+    assert.equal(state.popup.hidden, false);
+    assert.equal(topics.getAttribute("aria-expanded"), "true");
+    assert.equal(state.topicsInput.value, "tech");
+    assert.equal(state.choice.getAttribute("aria-checked"), "false");
+    assert.equal(state.tagChoice.getAttribute("aria-checked"), "true");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
+        topicIds: [], tagIds: ["8"],
+    });
+});
+
+test("Reset all stores empty selections so cleared filters are not restored", () => {
+    const state = setup({ storedFilters: { topicIds: ["7"], tagIds: ["8"] } });
+
+    state.resetButton.dispatch("click");
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "false");
+    assert.equal(state.tagChoice.getAttribute("aria-checked"), "false");
+    assert.equal(state.activeCount.hidden, true);
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
+        topicIds: [], tagIds: [],
+    });
+    assert.deepEqual(JSON.parse(JSON.stringify(state.dispatchedEvents.at(-1).detail)), {
+        topicIds: [], tagIds: [],
+    });
 });

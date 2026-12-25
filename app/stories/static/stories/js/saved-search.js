@@ -87,14 +87,37 @@
         }
     }
 
+    function setFilterFields(topicIds, tagIds) {
+        form.querySelectorAll('input[name="topic"], input[name="tag"]').forEach(field => field.remove());
+        for (const [name, ids] of [["topic", topicIds], ["tag", tagIds]]) {
+            for (const id of ids) {
+                const field = document.createElement("input");
+                field.type = "hidden";
+                field.name = name;
+                field.value = id;
+                form.append(field);
+            }
+        }
+    }
+
     // Keep the picker and keyboard focus in place while Django renders matching cards.
     let pending;
-    async function refreshResults() {
+    async function refreshResults(filters = null) {
         pending?.abort();
         const controller = new AbortController();
         pending = controller;
         const url = new URL(location.href);
-        for (const [name, value] of new FormData(form)) url.searchParams.set(name, value);
+        const formData = new FormData(form);
+        for (const [name, value] of formData) {
+            if (name !== "topic" && name !== "tag") url.searchParams.set(name, value);
+        }
+        for (const [name, values] of [
+            ["topic", filters?.topicIds ?? formData.getAll("topic")],
+            ["tag", filters?.tagIds ?? formData.getAll("tag")],
+        ]) {
+            url.searchParams.delete(name);
+            for (const value of values) url.searchParams.append(name, value);
+        }
         const grid = page.querySelector(".saved-stories-grid");
         grid.setAttribute("aria-busy", "true");
         try {
@@ -108,6 +131,12 @@
             }
             grid.replaceChildren(...next.querySelector(".saved-stories-grid").children);
             page.querySelector(".saved-heading span").textContent = next.querySelector(".saved-heading span").textContent;
+            const currentFilters = page.querySelector(".saved-active-filters");
+            const nextFilters = next.querySelector(".saved-active-filters");
+            if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
+            else if (currentFilters) currentFilters.remove();
+            else if (nextFilters) page.querySelector(".saved-tools").after(nextFilters);
+            setFilterFields(url.searchParams.getAll("topic"), url.searchParams.getAll("tag"));
             for (const selector of [".saved-search a", ".saved-sort-options a"]) {
                 const links = next.querySelectorAll(selector);
                 page.querySelectorAll(selector).forEach((link, i) => link.href = links[i].href);
@@ -124,6 +153,11 @@
             if (pending === controller) grid.removeAttribute("aria-busy");
         }
     }
+    document.addEventListener("saved-filters-change", event => {
+        const { topicIds, tagIds } = event.detail;
+        setFilterFields(topicIds, tagIds);
+        refreshResults(event.detail);
+    });
     window.addEventListener("pagehide", () => pending?.abort());
     choices.forEach(button => button.addEventListener("click", () => {
         const key = button.dataset.scope;

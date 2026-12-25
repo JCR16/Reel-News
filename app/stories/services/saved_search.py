@@ -51,3 +51,19 @@ def search_saved_stories(bookmarks, query, scopes=("all",)):
             match |= condition
     matching_revision = published_bookmark_revisions().filter(match)
     return bookmarks.filter(Exists(matching_revision))
+
+
+def filter_stories_by_tags(stories, *, topic_ids=(), tag_ids=(), story_id_field="storyid_id"):
+    """Apply OR-within-category and AND-between-category tag filters without duplicate rows."""
+    for tag_type, tag_ids_for_type in (
+        (Tag.Type.TOPIC, topic_ids),
+        (Tag.Type.TAG, tag_ids),
+    ):
+        if tag_ids_for_type:
+            matching_tags = StoryTag.objects.filter(
+                storyid_id=OuterRef(story_id_field),
+                tagid_id__in=tag_ids_for_type,
+                tagid__type=tag_type,
+            )
+            stories = stories.filter(Exists(matching_tags))
+    return stories

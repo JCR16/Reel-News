@@ -29,11 +29,19 @@ class SavedSearchTests(PublicStoryTestCase):
                                   status="Rejected" if pk == 5 else "Published")
             Bookmark.objects.using(db).create(userid=other if pk == 3 else reader, storyid_id=pk)
         self.revisions.create(storyid_id=1, revisionnum=2, headline="Confidential", status="Draft")
+        self.topic_ids = []
         for name in ("Environment", "Environmental policy"):
             tag = Tag.objects.using(db).create(name=name, type=Tag.Type.TOPIC)
             StoryTag.objects.using(db).create(storyid_id=1, tagid=tag)
-        specific = Tag.objects.using(db).create(name="Biodiversity")
-        StoryTag.objects.using(db).create(storyid_id=1, tagid=specific)
+            self.topic_ids.append(tag.tagid)
+        technology = Tag.objects.using(db).create(name="Technology", type=Tag.Type.TOPIC)
+        StoryTag.objects.using(db).create(storyid_id=2, tagid=technology)
+        self.topic_ids.append(technology.tagid)
+        biodiversity = Tag.objects.using(db).create(name="Biodiversity")
+        testing = Tag.objects.using(db).create(name="Testing")
+        StoryTag.objects.using(db).create(storyid_id=1, tagid=biodiversity)
+        StoryTag.objects.using(db).create(storyid_id=2, tagid=testing)
+        self.tag_ids = [biodiversity.tagid, testing.tagid]
         for number, name in ((1, "Daily Journal"), (2, "Private Press")):
             publisher = Publisher.objects.using(db).create(name=name)
             article = Article.objects.using(db).create(publisherid=publisher)
@@ -97,6 +105,52 @@ class SavedSearchTests(PublicStoryTestCase):
             self.assertContains(response, "No saved stories match")
             self.assertContains(response, "0 of 2 stories")
             self.assertNotContains(response, 'class="saved-stories-card"')
+
+    def test_selected_topics_and_tags_filter_without_duplicate_stories(self):
+        response = self.search("", topic=self.topic_ids[:2])
+        self.assertEqual([story["id"] for story in response.context["stories"]], [1])
+        self.assertTrue(response.context["filters_active"])
+        self.assertEqual(response.context["saved_total"], 2)
+        self.assertContains(response, "1 of 2 stories")
+
+        response = self.search("", topic=self.topic_ids[:2], tag=self.tag_ids[0])
+        self.assertEqual([story["id"] for story in response.context["stories"]], [1])
+        self.assertContains(response, "1 of 2 stories")
+        rendered = response.content.decode()
+        self.assertRegex(rendered, rf'aria-checked="true"\s+data-filter-id="{self.topic_ids[0]}"')
+        self.assertIn(
+            f'data-active-filter data-filter-category="topics" data-filter-id="{self.topic_ids[0]}"',
+            rendered,
+        )
+        self.assertIn(
+            f'data-active-filter data-filter-category="tags" data-filter-id="{self.tag_ids[0]}"',
+            rendered,
+        )
+
+    def test_categories_use_or_within_and_and_between(self):
+        response = self.search("", topic=self.topic_ids, sort="headline", direction="asc")
+        self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
+        self.assertTrue(response.context["filters_active"])
+        self.assertContains(response, "2 of 2 stories")
+
+        response = self.search("", tag=self.tag_ids, sort="headline", direction="asc")
+        self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
+        self.assertContains(response, "2 of 2 stories")
+
+        response = self.search("", topic=self.topic_ids[0], tag=self.tag_ids[1])
+        self.assertEqual(response.context["stories"], [])
+        self.assertContains(response, "No saved stories match the selected filters.")
+
+    def test_filters_combine_with_search_and_invalid_ids_are_ignored(self):
+        response = self.search(
+            "ocean", scope="headline", topic=self.topic_ids[0], tag=self.tag_ids[0],
+        )
+        self.assertEqual([story["id"] for story in response.context["stories"]], [1])
+        self.assertContains(response, "1 of 2 stories")
+
+        response = self.search("", topic=["invalid", 999999], tag=999999)
+        self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
+        self.assertFalse(response.context["filters_active"])
 
     def test_main_feed_ignores_query(self):
         response = self.client.get("/?q=unmatched")
