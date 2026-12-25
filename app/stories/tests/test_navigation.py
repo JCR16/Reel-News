@@ -30,11 +30,45 @@ class NavigationTests(SimpleTestCase):
                 self.assertEqual(html.count("stories/js/feed-session.js"), 1)
                 self.assertEqual(html.count("stories/css/navigation.css"), 1)
                 nav = html.split('class="navigation-pill"')[1].split("</nav>")[0]
-                items = re.findall(r'class="navigation-pill-item"([^>]*)>.*?</svg>\s*(\w+)', nav, re.S)
-                self.assertEqual([label for _, label in items], ["Feed", "Topics", "Saved", "Profile"])
+                item_markup = re.findall(
+                    r'class="navigation-pill-item"([^>]*)>(.*?)(?:</a>|</button>)',
+                    nav,
+                    re.S,
+                )
+                items = [
+                    (attrs, re.sub(r"<[^>]*>", "", re.sub(
+                        r'<span class="filters-active-count".*?</span>', "", markup, flags=re.S
+                    )).strip())
+                    for attrs, markup in item_markup
+                ]
+                self.assertEqual([label for _, label in items], ["Feed", "Saved", "Filters", "Profile"])
                 current = [label for attrs, label in items if 'aria-current="page"' in attrs]
                 self.assertEqual(current, [active] if active else [])
                 self.assertEqual('class="feed-story-actions"' in html, active == "Feed")
+                self.assertEqual('id="filters-popup"' in html, active == "Saved")
+                filter_button = re.search(r'<button class="navigation-pill-item" id="filters-toggle"([^>]*)>', nav)
+                self.assertIsNotNone(filter_button)
+                self.assertRegex(nav, r'<button class="navigation-pill-item" id="filters-toggle"[^>]*>\s*<svg')
+                self.assertEqual("disabled" in filter_button.group(1), active != "Saved")
+                self.assertNotIn('aria-current="page"', filter_button.group(1))
+                if active == "Saved":
+                    self.assertIn('aria-controls="filters-popup"', nav)
+                    self.assertIn('aria-haspopup="dialog"', nav)
+                    self.assertIn("stories/js/filters-popup.js", html)
+                    self.assertIn("Filtering saved stories", html)
+                    self.assertIn('data-filter-search="topics"', html)
+                    self.assertIn('data-filter-search="tags"', html)
+                    self.assertIn('data-filter-selected-header="topics" hidden', html)
+                    self.assertIn('data-filter-selected-header="tags" hidden', html)
+                    self.assertIn('id="filter-topics-content" hidden', html)
+                    self.assertIn('id="filter-tags-content" hidden', html)
+                    self.assertIn('data-filter-summary>All</span>', html)
+                    self.assertIn('id="filter-publication-date-content" hidden', html)
+                    self.assertIn('id="filter-last-updated-content" hidden', html)
+                    self.assertIn('id="filter-date-saved-content" hidden', html)
+                    self.assertIn('id="filter-story-status-content" hidden', html)
+                else:
+                    self.assertNotIn("stories/js/filters-popup.js", html)
                 self.assertIn(f'href="{reverse("feed")}?filter=saved"', nav)
                 self.assertIn(f'href="{reverse("account_settings")}"', nav)
                 if active != "Feed":

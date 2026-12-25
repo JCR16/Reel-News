@@ -28,7 +28,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
-    {% include "stories/_navigation_assets.html" with feed_fonts=True %}
+    {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=shared-nav">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>

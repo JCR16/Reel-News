@@ -48,6 +48,20 @@ def _sort_saved(stories, query):
     }
 
 
+def _saved_filter_choices():
+    choices = {Tag.Type.TOPIC: [], Tag.Type.TAG: []}
+    tags = Tag.objects.filter(
+        type__in=(Tag.Type.TOPIC, Tag.Type.TAG),
+    ).values_list("tagid", "name", "type")
+    for tag_id, name, tag_type in tags:
+        name = (name or "").strip()
+        if name:
+            choices[tag_type].append({"id": tag_id, "name": name})
+    for entries in choices.values():
+        entries.sort(key=lambda entry: (entry["name"].casefold(), entry["name"]))
+    return choices
+
+
 def feed(request):
     saved_only = request.GET.get("filter") == "saved"
     try:
@@ -56,6 +70,7 @@ def feed(request):
         stories = _load_feed_stories(request, saved_only=saved_only)
         query = request.GET.get("q", "").strip() if saved_only else ""
         total = get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count() if query else len(stories)
+        filter_choices = _saved_filter_choices() if saved_only else None
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
@@ -70,6 +85,7 @@ def feed(request):
         }
         context["saved_total"] = total
         context["sorting"] = _sort_saved(stories, request.GET)
+        context["filter_choices"] = filter_choices
     return render(request, "stories/feed.html", context)
 
 

@@ -11,12 +11,6 @@
         </svg>
         Feed
     {% if active != "feed" %}</a>{% else %}</button>{% endif %}
-    <button class="navigation-pill-item" type="button" form="topic-filter" disabled>
-        {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />
-        </svg>
-        Topics
-    </button>
     {% if not feed_unavailable and user.is_authenticated %}
     <a class="navigation-pill-item" href="{% url 'feed' %}?filter=saved" data-saved-return="{{ user.pk }}"{% if active == "saved" %} aria-current="page"{% endif %}>
     {% elif not feed_unavailable %}
@@ -29,6 +23,17 @@
         </svg>
         Saved
     {% if not feed_unavailable and user.is_authenticated %}</a>{% else %}</button>{% endif %}
+    <button class="navigation-pill-item" id="filters-toggle" type="button"
+            {% if active == "saved" %}aria-haspopup="dialog" aria-expanded="false" aria-controls="filters-popup"{% else %}disabled{% endif %}>
+        {% comment %}Inline SVG icon source and license unverified.{% endcomment %}<svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />
+        </svg>
+        Filters
+        {% if active == "saved" %}<span class="filters-active-count" data-filters-active-count hidden>0</span>{% endif %}
+    </button>
+    {% if active == "saved" %}
+        {% include "stories/_filters_popup.html" with filter_choices=filter_choices %}
+    {% endif %}
     <button class="navigation-pill-item" id="feed-profile-toggle" type="button"
             {% if active == "profile" %}aria-current="page"{% endif %}
             {% if feed_unavailable %}disabled{% else %}aria-expanded="false" aria-controls="feed-profile-popup"{% endif %}>
@@ -46,6 +51,3 @@
 {% if not feed_unavailable and not user.is_authenticated %}
     {% include "stories/_bookmark_account_prompt.html" with prompt_id="saved-account-prompt" heading="Your Saved Stories" description="Log in or create an account to save stories and access your personal news library." only %}
 {% endif %}
-
-{% comment %}Future topic choices submit to the feed from every page.{% endcomment %}
-<form id="topic-filter" method="get" action="{% url 'feed' %}" hidden></form>

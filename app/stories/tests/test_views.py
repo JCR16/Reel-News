@@ -237,6 +237,9 @@ class ExpandedFeedViewTests(SimpleTestCase):
             "get_bookmarks"
         )
 
+        self.mock_tag_filter = self.start_patch("Tag.objects.filter")
+        self.mock_tag_filter.return_value.values_list.return_value = []
+
         self.mock_render = self.start_patch("render")
 
         # Default to an empty feed and no bookmarks.
@@ -345,6 +348,29 @@ class ExpandedFeedViewTests(SimpleTestCase):
         self.assertEqual([story["id"] for story in stories], [20, 10])
         self.assertEqual([story["saved_date"] for story in stories], [newest_saved, oldest_saved])
         self.assertTrue(all(story["bookmarked"] for story in stories))
+
+    def test_saved_filter_choices_are_grouped_and_alphabetized(self):
+        request = self.factory.get("/?filter=saved")
+        request.user = self.user
+        story = self.create_story(1)
+        self.mock_get_bookmarks.return_value = [MagicMock(storyid=story, datecreated=None)]
+        self.configure_feed([], [self.create_revision("Story", "Summary")])
+        self.mock_tag_filter.return_value.values_list.return_value = [
+            (5, "world", "topic"),
+            (3, "Technology", "topic"),
+            (8, "Beta", "tag"),
+            (9, " alpha ", "tag"),
+            (7, "   ", "topic"),
+        ]
+
+        feed(request)
+
+        self.mock_tag_filter.assert_called_once_with(type__in=("topic", "tag"))
+        choices = self.mock_render.call_args.args[2]["filter_choices"]
+        self.assertEqual([(item["id"], item["name"]) for item in choices["topic"]],
+                         [(3, "Technology"), (5, "world")])
+        self.assertEqual([(item["id"], item["name"]) for item in choices["tag"]],
+                         [(9, "alpha"), (8, "Beta")])
 
     # ---------------------------------------------------------
     # Publication Visibility Tests
