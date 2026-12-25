@@ -1,10 +1,14 @@
+from datetime import datetime, time, timedelta, timezone as datetime_timezone
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.db import connections
+from django.utils import timezone
 
 from accounts.models import Bookmark
 from stories.models import Article, Publisher, RevisionArticle, StoryTag, Tag
+from stories.services.saved_search import saved_date_filter_state
 from stories.tests.test_story_error_pages import PublicStoryTestCase
 
 
@@ -16,6 +20,7 @@ class SavedSearchTests(PublicStoryTestCase):
             editor.create_model(Bookmark)
         users = get_user_model().objects.using(db)
         reader = users.create(username="reader")
+        self.reader = reader
         other = users.create(username="other")
         self.enterContext(patch("django.contrib.auth.get_user", return_value=reader))
         for pk, status, headline in (
@@ -28,7 +33,14 @@ class SavedSearchTests(PublicStoryTestCase):
                                   summary="Coral reefs" if pk == 1 else "",
                                   status="Rejected" if pk == 5 else "Published")
             Bookmark.objects.using(db).create(userid=other if pk == 3 else reader, storyid_id=pk)
-        self.revisions.create(storyid_id=1, revisionnum=2, headline="Confidential", status="Draft")
+        self.revisions.create(
+            storyid_id=1, revisionnum=2, headline="Confidential",
+            status="Draft", datecreated=timezone.now(),
+        )
+        self.revisions.create(
+            storyid_id=2, revisionnum=2, headline="Private Arctic draft",
+            status="Draft", datecreated=timezone.now(),
+        )
         self.topic_ids = []
         for name in ("Environment", "Environmental policy"):
             tag = Tag.objects.using(db).create(name=name, type=Tag.Type.TOPIC)
@@ -51,6 +63,23 @@ class SavedSearchTests(PublicStoryTestCase):
         response = self.client.get("/", {"filter": "saved", "q": query, "sort": "headline", "direction": "asc", **params})
         self.assertEqual(response.status_code, 200)
         return response
+
+    def set_date_test_timestamps(self, now):
+        self.stories.filter(storyid=1).update(datecreated=now - timedelta(days=60))
+        self.stories.filter(storyid=2).update(datecreated=now - timedelta(days=90))
+        self.revisions.filter(storyid_id=1, revisionnum=1).update(
+            datecreated=now - timedelta(days=3),
+        )
+        self.revisions.filter(storyid_id=2, revisionnum=1).update(
+            datecreated=now - timedelta(days=40),
+        )
+        self.revisions.filter(storyid_id=2, revisionnum=2).update(datecreated=now)
+        Bookmark.objects.using(self.stories.db).filter(
+            userid=self.reader, storyid_id=1,
+        ).update(datecreated=now - timedelta(days=3))
+        Bookmark.objects.using(self.stories.db).filter(
+            userid=self.reader, storyid_id=2,
+        ).update(datecreated=now - timedelta(days=40))
 
     def test_scopes_only_match_the_selected_field(self):
         terms = {"headline": "cEaN", "summary": "RAL re", "topic": "vIron", "tag": "diVers", "publisher": "LY jou"}
@@ -151,6 +180,185 @@ class SavedSearchTests(PublicStoryTestCase):
         response = self.search("", topic=["invalid", 999999], tag=999999)
         self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
         self.assertFalse(response.context["filters_active"])
+
+    def test_story_status_filters_use_public_lifecycle_and_render_active_state(self):
+        all_stories = self.search("")
+        self.assertEqual([story["id"] for story in all_stories.context["stories"]], [2, 1])
+        self.assertEqual(all_stories.context["story_status_state"]["label"], "All stories")
+        self.assertFalse(all_stories.context["filters_active"])
+
+        active = self.search("", story_status="active")
+        self.assertEqual([story["id"] for story in active.context["stories"]], [1])
+        self.assertEqual(active.context["saved_total"], 2)
+        self.assertEqual(active.context["story_status_state"]["label"], "Active")
+        self.assertTrue(active.context["filters_active"])
+        self.assertContains(active, "Status: Active")
+        self.assertContains(active, 'name="story_status" value="active"')
+
+        archived = self.search("", story_status="archived")
+        self.assertEqual([story["id"] for story in archived.context["stories"]], [2])
+        self.assertEqual(archived.context["story_status_state"]["label"], "Archived")
+        self.assertContains(archived, "Status: Archived")
+        self.assertContains(archived, "Arctic research")
+        self.assertNotContains(archived, "Private Arctic draft")
+
+    def test_story_status_combines_with_search_and_other_filters(self):
+        response = self.search(
+            "arctic", scope="headline", story_status="archived",
+            topic=self.topic_ids[-1], tag=self.tag_ids[-1],
+        )
+        self.assertEqual([story["id"] for story in response.context["stories"]], [2])
+        self.assertContains(response, "1 of 2 stories")
+
+        no_match = self.search(
+            "arctic", scope="headline", story_status="archived",
+            topic=self.topic_ids[0],
+        )
+        self.assertEqual(no_match.context["stories"], [])
+        self.assertContains(no_match, "No saved stories match")
+
+    def test_invalid_story_status_is_treated_as_all_stories(self):
+        response = self.search("", story_status="deleted")
+        self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
+        self.assertEqual(response.context["story_status_state"]["value"], "all")
+        self.assertFalse(response.context["filters_active"])
+
+    def test_date_presets_use_original_publication_latest_published_update_and_saved_time(self):
+        now = timezone.now()
+        self.set_date_test_timestamps(now)
+
+        published = self.search("", publication_date="week")
+        self.assertEqual([story["id"] for story in published.context["stories"]], [1])
+
+        updated = self.search("", last_updated="week")
+        self.assertEqual([story["id"] for story in updated.context["stories"]], [1])
+
+        saved = self.search("", date_saved="week")
+        self.assertEqual([story["id"] for story in saved.context["stories"]], [1])
+        self.assertContains(saved, "Saved: Past week")
+
+    def test_rolling_window_includes_its_exact_start_boundary(self):
+        now = datetime(2026, 12, 24, 12, tzinfo=datetime_timezone.utc)
+        cutoff = now - timedelta(hours=24)
+        bookmarks = Bookmark.objects.using(self.stories.db).filter(userid=self.reader)
+        bookmarks.update(datecreated=cutoff - timedelta(seconds=1))
+        bookmarks.filter(storyid_id=1).update(datecreated=cutoff)
+        bookmarks.filter(storyid_id=2).update(datecreated=cutoff - timedelta(microseconds=1))
+
+        with patch("stories.services.saved_search.timezone.now", return_value=now):
+            response = self.search("", date_saved="24h")
+
+        self.assertEqual([story["id"] for story in response.context["stories"]], [1])
+
+    def test_calendar_relative_ranges_use_local_timezone_and_leap_dates(self):
+        now = datetime(2024, 3, 31, 12, tzinfo=datetime_timezone.utc)
+        with timezone.override(ZoneInfo("America/New_York")):
+            _, ranges = saved_date_filter_state({
+                "publication_date": "month",
+                "last_updated": "year",
+                "date_saved": "week",
+            }, now=now)
+
+            self.assertEqual(
+                timezone.localtime(ranges["publication_date"][0]).isoformat(),
+                "2024-02-29T08:00:00-05:00",
+            )
+            self.assertEqual(
+                timezone.localtime(ranges["last_updated"][0]).isoformat(),
+                "2023-03-31T08:00:00-04:00",
+            )
+            self.assertEqual(
+                timezone.localtime(ranges["date_saved"][0]).isoformat(),
+                "2024-03-24T08:00:00-04:00",
+            )
+
+    def test_custom_range_includes_the_entire_end_date_in_active_timezone(self):
+        from_date = datetime(2026, 11, 1).date()
+        to_date = datetime(2026, 11, 2).date()
+        with timezone.override(ZoneInfo("America/Los_Angeles")):
+            local_tz = timezone.get_current_timezone()
+            end_exclusive = timezone.make_aware(
+                datetime.combine(to_date + timedelta(days=1), time.min), local_tz,
+            )
+            self.revisions.filter(storyid_id=1, revisionnum=1).update(
+                datecreated=end_exclusive - timedelta(microseconds=1),
+            )
+            self.revisions.filter(storyid_id=2, revisionnum=1).update(
+                datecreated=end_exclusive,
+            )
+            response = self.search(
+                "", publication_date="custom",
+                publication_date_from=from_date.isoformat(),
+                publication_date_to=to_date.isoformat(),
+            )
+
+        self.assertEqual([story["id"] for story in response.context["stories"]], [1])
+        self.assertContains(response, "Published: Nov 1, 2026 – Nov 2, 2026")
+        self.assertContains(response, 'data-active-date-filter="publication_date"')
+        self.assertContains(response, 'name="publication_date" value="custom"')
+        self.assertContains(response, 'name="publication_date_from" value="2026-11-01"')
+
+    def test_invalid_custom_ranges_do_not_filter_or_count_as_active(self):
+        for date_params in (
+            {"publication_date": "custom", "publication_date_from": "2026-12-01"},
+            {
+                "publication_date": "custom",
+                "publication_date_from": "2026-12-02",
+                "publication_date_to": "2026-12-01",
+            },
+        ):
+            with self.subTest(date_params=date_params):
+                response = self.search("", **date_params)
+                self.assertEqual([story["id"] for story in response.context["stories"]], [2, 1])
+                self.assertFalse(response.context["filters_active"])
+                self.assertContains(response, 'name="publication_date" value="custom"')
+                self.assertNotContains(response, 'data-active-date-filter="publication_date"')
+
+    def test_date_categories_combine_with_each_other_search_and_topic_filters(self):
+        now = timezone.now()
+        self.set_date_test_timestamps(now)
+        bookmarks = Bookmark.objects.using(self.stories.db)
+        bookmarks.filter(userid=self.reader, storyid_id=1).update(
+            datecreated=now - timedelta(days=40),
+        )
+        bookmarks.filter(userid=self.reader, storyid_id=2).update(
+            datecreated=now - timedelta(days=3),
+        )
+
+        self.assertEqual(
+            [story["id"] for story in self.search("", publication_date="week").context["stories"]],
+            [1],
+        )
+        self.assertEqual(
+            [story["id"] for story in self.search("", date_saved="week").context["stories"]],
+            [2],
+        )
+        combined = self.search("", publication_date="week", date_saved="week")
+        self.assertEqual(combined.context["stories"], [])
+
+        bookmarks.filter(userid=self.reader, storyid_id=1).update(
+            datecreated=now - timedelta(days=3),
+        )
+        combined = self.search(
+            "ocean", scope="headline", topic=self.topic_ids[0],
+            publication_date="week", date_saved="week",
+        )
+        self.assertEqual([story["id"] for story in combined.context["stories"]], [1])
+        self.assertEqual(combined.context["selected_date_filters"]["publication_date"]["summary"], "Past week")
+
+    def test_active_date_filters_exclude_missing_publication_and_update_timestamps(self):
+        now = timezone.now()
+        self.revisions.filter(storyid_id=1, revisionnum=1).update(datecreated=None)
+        self.revisions.filter(storyid_id=2, revisionnum=1).update(
+            datecreated=now - timedelta(days=2),
+        )
+
+        published = self.search("", publication_date="week")
+        self.assertEqual([story["id"] for story in published.context["stories"]], [2])
+        updated = self.search("", last_updated="week")
+        self.assertEqual([story["id"] for story in updated.context["stories"]], [2])
+        unrestricted = self.search("", publication_date="any")
+        self.assertEqual([story["id"] for story in unrestricted.context["stories"]], [2, 1])
 
     def test_main_feed_ignores_query(self):
         response = self.client.get("/?q=unmatched")

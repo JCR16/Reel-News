@@ -7,9 +7,75 @@
     const savedUser = savedPage?.dataset.savedUser;
     const storageKey = savedUser ? `reelNews.saved.filters.${savedUser}` : null;
     const selected = { topics: new Map(), tags: new Map() };
-    const selectedCount = () => selected.topics.size + selected.tags.size;
+    const dateCategoryKeys = ["publication_date", "last_updated", "date_saved"];
+    const datePeriods = new Set(["any", "24h", "week", "month", "year", "custom"]);
+    const datePeriodLabels = {
+        any: "Any time",
+        "24h": "Past 24 hours",
+        week: "Past week",
+        month: "Past month",
+        year: "Past year",
+        custom: "Custom range",
+    };
+    const storyStatusLabels = {
+        all: "All stories",
+        active: "Active",
+        archived: "Archived",
+    };
+    const storyStatusValues = new Set(Object.keys(storyStatusLabels));
+    let selectedStoryStatus = "all";
+    const selectedDates = Object.fromEntries(
+        dateCategoryKeys.map(key => [key, { period: "any", from: "", to: "" }]),
+    );
     const activeCount = toggle.querySelector("[data-filters-active-count]");
     const doneCount = popup.querySelector("[data-filters-done-count]");
+
+    function validIsoDate(value) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        if (!match) return false;
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+        const date = new Date(0);
+        date.setUTCHours(0, 0, 0, 0);
+        date.setUTCFullYear(year, month - 1, day);
+        return date.getUTCFullYear() === year &&
+            date.getUTCMonth() === month - 1 &&
+            date.getUTCDate() === day;
+    }
+
+    function dateRangeError(state) {
+        if (state.period !== "custom") return "";
+        if (!state.from || !state.to) return "Choose both a start and end date.";
+        if (!validIsoDate(state.from) || !validIsoDate(state.to)) return "Choose valid dates.";
+        if (state.from > state.to) return "The end date must be on or after the start date.";
+        return "";
+    }
+
+    function dateFilterIsActive(state) {
+        return state.period !== "any" && (!dateRangeError(state) || state.period !== "custom");
+    }
+
+    function dateFilterCount() {
+        return Object.values(selectedDates).filter(dateFilterIsActive).length;
+    }
+
+    function dateRangeSummary(state) {
+        return state.period === "custom" && !dateRangeError(state)
+            ? `${state.from} – ${state.to}`
+            : datePeriodLabels[state.period];
+    }
+
+    function copyDateFilters() {
+        return Object.fromEntries(Object.entries(selectedDates).map(([key, value]) => [
+            key, { period: value.period, from: value.from, to: value.to },
+        ]));
+    }
+
+    const selectedCount = () =>
+        selected.topics.size + selected.tags.size + dateFilterCount() +
+        Number(selectedStoryStatus !== "all");
 
     function readStoredFilters() {
         if (!storageKey) return null;
@@ -27,6 +93,8 @@
             localStorage.setItem(storageKey, JSON.stringify({
                 topicIds: [...selected.topics.keys()],
                 tagIds: [...selected.tags.keys()],
+                dateFilters: copyDateFilters(),
+                storyStatus: selectedStoryStatus,
             }));
         } catch {
             // Browser storage is optional; the URL remains the source of truth.
@@ -39,6 +107,8 @@
             detail: {
                 topicIds: [...selected.topics.keys()],
                 tagIds: [...selected.tags.keys()],
+                dateFilters: copyDateFilters(),
+                storyStatus: selectedStoryStatus,
             },
         }));
     }
@@ -71,6 +141,7 @@
                 chosen.delete(id);
                 renderSelection(kind);
                 renderCounts();
+                applyFilters();
             });
             pills.append(pill);
         }
@@ -80,6 +151,8 @@
     function renderSelections() {
         renderSelection("topics");
         renderSelection("tags");
+        for (const key of dateCategoryKeys) renderDateFilter(key);
+        renderStoryStatus();
         renderCounts();
     }
 
@@ -90,15 +163,67 @@
         doneCount.textContent = count ? `· ${count} active ${count === 1 ? "filter" : "filters"}` : "";
     }
 
+    function renderDateFilter(key) {
+        const state = selectedDates[key];
+        const optionGroup = popup.querySelector(`[data-date-filter-options="${key}"]`);
+        const customRange = popup.querySelector(`[data-date-custom="${key}"]`);
+        const fromInput = popup.querySelector(`[data-date-from="${key}"]`);
+        const toInput = popup.querySelector(`[data-date-to="${key}"]`);
+        const errorMessage = popup.querySelector(`[data-date-error="${key}"]`);
+        const summary = popup.querySelector(`[data-date-summary="${key}"]`);
+        const error = dateRangeError(state);
+
+        for (const radio of optionGroup.querySelectorAll('input[type="radio"]')) {
+            radio.checked = radio.value === state.period;
+            radio.parentElement.dataset.selected = String(radio.checked);
+        }
+        customRange.hidden = state.period !== "custom";
+        fromInput.value = state.from;
+        toInput.value = state.to;
+        fromInput.setAttribute("aria-invalid", String(Boolean(error)));
+        toInput.setAttribute("aria-invalid", String(Boolean(error)));
+        errorMessage.textContent = error;
+        errorMessage.hidden = !error;
+        summary.textContent = dateRangeSummary(state);
+    }
+
+    function renderStoryStatus() {
+        const optionGroup = popup.querySelector("[data-story-status-options]");
+        const summary = popup.querySelector("[data-story-status-summary]");
+        for (const radio of optionGroup.querySelectorAll('input[type="radio"]')) {
+            radio.checked = radio.value === selectedStoryStatus;
+            radio.parentElement.dataset.selected = String(radio.checked);
+        }
+        summary.textContent = storyStatusLabels[selectedStoryStatus];
+    }
+
     function clearAllSelections() {
         selected.topics.clear();
         selected.tags.clear();
+        for (const state of Object.values(selectedDates)) {
+            state.period = "any";
+            state.from = "";
+            state.to = "";
+        }
+        selectedStoryStatus = "all";
         renderSelections();
         applyFilters();
     }
 
+    function removeActiveFilter(activeFilter) {
+        const section = activeFilter.closest(".saved-active-filters");
+        activeFilter.remove();
+        if (section && !section.querySelector("[data-active-filter], [data-active-date-filter], [data-active-status-filter]")) {
+            section.remove();
+        }
+    }
+
     const params = new URLSearchParams(location.search);
-    const hasUrlFilters = params.has("topic") || params.has("tag");
+    const dateParamNames = dateCategoryKeys.flatMap(key => [
+        key, `${key}_from`, `${key}_to`,
+    ]);
+    const hasUrlFilters = ["topic", "tag", "story_status", ...dateParamNames]
+        .some(name => params.has(name));
     const storedFilters = readStoredFilters();
     for (const [kind, parameter, storedKey] of [
         ["topics", "topic", "topicIds"],
@@ -117,6 +242,35 @@
             if (checked) selected[kind].set(id, option.dataset.filterName);
         }
     }
+    for (const key of dateCategoryKeys) {
+        const urlHasDateState = [key, `${key}_from`, `${key}_to`].some(name => params.has(name));
+        let requested;
+        if (hasUrlFilters) {
+            const period = params.get(key) ||
+                (params.has(`${key}_from`) || params.has(`${key}_to`) ? "custom" : "any");
+            requested = {
+                period: datePeriods.has(period) ? period : "any",
+                from: params.get(`${key}_from`) || "",
+                to: params.get(`${key}_to`) || "",
+            };
+            if (!urlHasDateState) requested = { period: "any", from: "", to: "" };
+        } else {
+            const stored = storedFilters?.dateFilters?.[key];
+            requested = stored && typeof stored === "object"
+                ? {
+                    period: datePeriods.has(stored.period) ? stored.period : "any",
+                    from: typeof stored.from === "string" ? stored.from : "",
+                    to: typeof stored.to === "string" ? stored.to : "",
+                }
+                : { period: "any", from: "", to: "" };
+        }
+        Object.assign(selectedDates[key], requested);
+    }
+    const requestedStoryStatus = hasUrlFilters
+        ? params.get("story_status") || "all"
+        : storedFilters?.storyStatus ?? "all";
+    selectedStoryStatus = storyStatusValues.has(requestedStoryStatus)
+        ? requestedStoryStatus : "all";
     renderSelections();
 
     if (hasUrlFilters) {
@@ -125,12 +279,30 @@
             normalizedUrl.searchParams.delete(parameter);
             for (const id of selected[kind].keys()) normalizedUrl.searchParams.append(parameter, id);
         }
+        for (const key of dateCategoryKeys) {
+            normalizedUrl.searchParams.delete(key);
+            normalizedUrl.searchParams.delete(`${key}_from`);
+            normalizedUrl.searchParams.delete(`${key}_to`);
+            const state = selectedDates[key];
+            if (state.period !== "any") {
+                normalizedUrl.searchParams.append(key, state.period);
+                if (state.period === "custom") {
+                    if (state.from) normalizedUrl.searchParams.append(`${key}_from`, state.from);
+                    if (state.to) normalizedUrl.searchParams.append(`${key}_to`, state.to);
+                }
+            }
+        }
+        normalizedUrl.searchParams.delete("story_status");
+        if (selectedStoryStatus !== "all") {
+            normalizedUrl.searchParams.append("story_status", selectedStoryStatus);
+        }
         if (normalizedUrl.search !== location.search) {
             history.replaceState(history.state, "", normalizedUrl);
         }
     }
     persistFilters();
-    if (!hasUrlFilters && selectedCount()) applyFilters();
+    const pendingCustomRange = Object.values(selectedDates).some(state => state.period === "custom");
+    if (!hasUrlFilters && (selectedCount() || pendingCustomRange)) applyFilters();
 
     function setOpen(open, restoreFocus = false) {
         popup.hidden = !open;
@@ -183,6 +355,39 @@
         }
     }
 
+    for (const key of dateCategoryKeys) {
+        const optionGroup = popup.querySelector(`[data-date-filter-options="${key}"]`);
+        for (const radio of optionGroup.querySelectorAll('input[type="radio"]')) {
+            radio.addEventListener("change", () => {
+                selectedDates[key].period = radio.value;
+                renderDateFilter(key);
+                renderCounts();
+                applyFilters();
+            });
+        }
+        for (const [selector, property] of [
+            [`[data-date-from="${key}"]`, "from"],
+            [`[data-date-to="${key}"]`, "to"],
+        ]) {
+            popup.querySelector(selector).addEventListener("change", event => {
+                selectedDates[key][property] = event.target.value;
+                renderDateFilter(key);
+                renderCounts();
+                applyFilters();
+            });
+        }
+    }
+
+    const storyStatusOptions = popup.querySelector("[data-story-status-options]");
+    for (const radio of storyStatusOptions.querySelectorAll('input[type="radio"]')) {
+        radio.addEventListener("change", () => {
+            selectedStoryStatus = storyStatusValues.has(radio.value) ? radio.value : "all";
+            renderStoryStatus();
+            renderCounts();
+            applyFilters();
+        });
+    }
+
     const sectionToggles = [...popup.querySelectorAll(".filter-section-toggle")];
     for (const sectionToggle of sectionToggles) {
         sectionToggle.addEventListener("click", () => {
@@ -196,6 +401,33 @@
     }
 
     document.addEventListener("click", event => {
+        const activeStatusFilter = event.target.closest("[data-active-status-filter]");
+        if (activeStatusFilter) {
+            event.preventDefault();
+            event.stopPropagation();
+            selectedStoryStatus = "all";
+            renderStoryStatus();
+            renderCounts();
+            applyFilters();
+            removeActiveFilter(activeStatusFilter);
+            return;
+        }
+        const activeDateFilter = event.target.closest("[data-active-date-filter]");
+        if (activeDateFilter) {
+            event.preventDefault();
+            event.stopPropagation();
+            const key = activeDateFilter.dataset.activeDateFilter;
+            if (key in selectedDates) {
+                selectedDates[key].period = "any";
+                selectedDates[key].from = "";
+                selectedDates[key].to = "";
+                renderDateFilter(key);
+                renderCounts();
+                applyFilters();
+                removeActiveFilter(activeDateFilter);
+            }
+            return;
+        }
         const activeFilter = event.target.closest("[data-active-filter]");
         if (activeFilter) {
             event.preventDefault();
@@ -206,12 +438,15 @@
                 renderSelection(kind);
                 renderCounts();
                 applyFilters();
+                removeActiveFilter(activeFilter);
             }
             return;
         }
-        if (event.target.closest("[data-clear-active-filters]")) {
+        const clearActiveFilters = event.target.closest("[data-clear-active-filters]");
+        if (clearActiveFilters) {
             event.preventDefault();
             event.stopPropagation();
+            clearActiveFilters.closest(".saved-active-filters")?.remove();
             clearAllSelections();
             return;
         }

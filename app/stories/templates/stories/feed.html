@@ -27,9 +27,9 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% endif %}
 
     <!-- Reel News CSS -->
-    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=bookmark-color">
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=shared-nav">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=topic-pill-contrast">
     <!-- Bookmark interaction JavaScript -->
     <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}?v=snap-actions" defer></script>
@@ -42,7 +42,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
 <body{% if saved_only %} class="saved-stories-page"{% endif %}>
     {% if saved_only %}
-        {% include "stories/_saved_stories.html" with stories=stories sorting=sorting request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices only %}
+        {% include "stories/_saved_stories.html" with stories=stories sorting=sorting request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices date_filter_state=date_filter_state selected_date_filters=selected_date_filters story_status_state=story_status_state only %}
     {% else %}
     <section id="center">
         <div class="feed">

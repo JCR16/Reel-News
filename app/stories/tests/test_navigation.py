@@ -6,6 +6,8 @@ from django.template.loader import render_to_string
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
+from stories.services.saved_search import STORY_STATUS_OPTIONS
+
 
 @override_settings(STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}})
 class NavigationTests(SimpleTestCase):
@@ -23,7 +25,12 @@ class NavigationTests(SimpleTestCase):
         for template, extra, active in pages:
             with self.subTest(template=template, active=active):
                 html = render_to_string(template, {
-                    "user": user, "story": {"storyid": 42}, "csrf_token": "test", **extra,
+                    "user": user, "story": {"storyid": 42}, "csrf_token": "test",
+                    "story_status_options": STORY_STATUS_OPTIONS,
+                    "story_status_state": {
+                        "value": "all", "label": "All stories", "active": False,
+                    },
+                    **extra,
                 })
                 self.assertEqual(html.count('class="navigation-pill"'), 1)
                 self.assertEqual(html.count("stories/js/navigation.js"), 1)
@@ -67,6 +74,11 @@ class NavigationTests(SimpleTestCase):
                     self.assertIn('id="filter-last-updated-content" hidden', html)
                     self.assertIn('id="filter-date-saved-content" hidden', html)
                     self.assertIn('id="filter-story-status-content" hidden', html)
+                    self.assertIn('data-story-status-options', html)
+                    self.assertIn('name="story_status" value="all"', html)
+                    self.assertIn('name="story_status" value="active"', html)
+                    self.assertIn('name="story_status" value="archived"', html)
+                    self.assertNotIn("Available in a future update.", html)
                 else:
                     self.assertNotIn("stories/js/filters-popup.js", html)
                 self.assertIn(f'href="{reverse("feed")}?filter=saved"', nav)

@@ -6,9 +6,9 @@
 <script src="{% static 'stories/js/feed-session.js' %}" defer></script>
 <script src="{% static 'stories/js/navigation.js' %}" defer></script>
 {% if not feed_unavailable and user.is_authenticated %}
-<script src="{% static 'stories/js/saved-search.js' %}" defer></script>
+<script src="{% static 'stories/js/saved-search.js' %}?v=story-status" defer></script>
 {% endif %}
 {% if filters_enabled %}
-<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}">
-<script src="{% static 'stories/js/filters-popup.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=story-status">
+<script src="{% static 'stories/js/filters-popup.js' %}?v=story-status" defer></script>
 {% endif %}

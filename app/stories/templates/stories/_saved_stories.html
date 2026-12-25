@@ -24,6 +24,18 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
         {% for choice in selected_filter_choices.tag %}
             <input type="hidden" name="tag" value="{{ choice.id }}">
         {% endfor %}
+        {% for key, state in date_filter_state.items %}
+            {% if state.period != "any" %}
+                <input type="hidden" name="{{ key }}" value="{{ state.period }}">
+                {% if state.period == "custom" %}
+                    {% if state.from %}<input type="hidden" name="{{ key }}_from" value="{{ state.from }}">{% endif %}
+                    {% if state.to %}<input type="hidden" name="{{ key }}_to" value="{{ state.to }}">{% endif %}
+                {% endif %}
+            {% endif %}
+        {% endfor %}
+        {% if story_status_state.active %}
+            <input type="hidden" name="story_status" value="{{ story_status_state.value }}">
+        {% endif %}
         <button type="submit" aria-label="Search saved stories">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -111,6 +123,30 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
                 <span>{{ choice.name }}</span><span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
             </button>
             {% endfor %}
+            {% for category, filter in selected_date_filters.items %}
+            <button type="button" class="saved-active-filter saved-active-date"
+                    data-active-date-filter="{{ category }}"
+                    aria-label="Remove {{ filter.label }} filter {{ filter.summary }}">
+                {% if category == "publication_date" %}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+                {% elif category == "last_updated" %}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg>
+                {% else %}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.5.87l-4.5-2.58a2 2 0 0 0-2 0l-4.5 2.58A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg>
+                {% endif %}
+                <span>{{ filter.label }}: {{ filter.summary }}</span>
+                <span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
+            </button>
+            {% endfor %}
+            {% if story_status_state.active %}
+            <button type="button" class="saved-active-filter saved-active-status"
+                    data-active-status-filter
+                    aria-label="Remove status filter {{ story_status_state.label }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8"/></svg>
+                <span>Status: {{ story_status_state.label }}</span>
+                <span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
+            </button>
+            {% endif %}
         </div>
         <button type="button" class="saved-filter-clear-all" data-clear-active-filters>Clear all</button>
     </div>

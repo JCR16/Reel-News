@@ -696,6 +696,12 @@ body.detail-page {
   overflow-wrap: anywhere;
 }
 
+.story-topics > li {
+  background: var(--story-topic-pill-background);
+  color: var(--story-topic-pill-color);
+  font-weight: 500;
+}
+
 .story-tags > li {
   background: rgba(181, 198, 217, 0.06);
   border-color: rgba(181, 198, 217, 0.28);

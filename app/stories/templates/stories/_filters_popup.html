@@ -77,40 +77,127 @@
                     aria-expanded="false" aria-controls="filter-publication-date-content">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
                 <span class="filter-section-label">Publication date</span>
-                <span class="filter-selection-summary">Any time</span>
+                <span class="filter-selection-summary" data-date-summary="publication_date">{{ date_filter_state.publication_date.summary }}</span>
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
-            <div class="filter-section-content filter-placeholder" id="filter-publication-date-content" hidden>Available in a future update.</div>
+            <div class="filter-section-content" id="filter-publication-date-content" hidden>
+                <div class="filter-date-options" role="radiogroup" aria-label="Publication date"
+                     data-date-filter-options="publication_date">
+                    {% for value, label in date_filter_options %}
+                    <label class="filter-date-option" data-selected="{% if date_filter_state.publication_date.period == value %}true{% else %}false{% endif %}">
+                        <span>{{ label }}</span>
+                        <input type="radio" name="publication_date" value="{{ value }}"
+                               {% if date_filter_state.publication_date.period == value %}checked{% endif %}>
+                    </label>
+                    {% endfor %}
+                </div>
+                <div class="filter-custom-range" data-date-custom="publication_date"
+                     {% if date_filter_state.publication_date.period != "custom" %}hidden{% endif %}>
+                    <label>From
+                        <input type="date" data-date-from="publication_date"
+                               value="{{ date_filter_state.publication_date.from }}">
+                    </label>
+                    <label>To
+                        <input type="date" data-date-to="publication_date"
+                               value="{{ date_filter_state.publication_date.to }}">
+                    </label>
+                    <p class="filter-date-error" data-date-error="publication_date"
+                       aria-live="polite" {% if not date_filter_state.publication_date.error %}hidden{% endif %}>{{ date_filter_state.publication_date.error }}</p>
+                </div>
+            </div>
         </section>
         <section class="filter-section" data-filter-section="last-updated">
             <button class="filter-section-toggle" type="button" id="filter-last-updated-toggle"
                     aria-expanded="false" aria-controls="filter-last-updated-content">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5m4-1v5l3 2"/></svg>
                 <span class="filter-section-label">Last updated</span>
-                <span class="filter-selection-summary">Any time</span>
+                <span class="filter-selection-summary" data-date-summary="last_updated">{{ date_filter_state.last_updated.summary }}</span>
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
-            <div class="filter-section-content filter-placeholder" id="filter-last-updated-content" hidden>Available in a future update.</div>
+            <div class="filter-section-content" id="filter-last-updated-content" hidden>
+                <div class="filter-date-options" role="radiogroup" aria-label="Last updated"
+                     data-date-filter-options="last_updated">
+                    {% for value, label in date_filter_options %}
+                    <label class="filter-date-option" data-selected="{% if date_filter_state.last_updated.period == value %}true{% else %}false{% endif %}">
+                        <span>{{ label }}</span>
+                        <input type="radio" name="last_updated" value="{{ value }}"
+                               {% if date_filter_state.last_updated.period == value %}checked{% endif %}>
+                    </label>
+                    {% endfor %}
+                </div>
+                <div class="filter-custom-range" data-date-custom="last_updated"
+                     {% if date_filter_state.last_updated.period != "custom" %}hidden{% endif %}>
+                    <label>From
+                        <input type="date" data-date-from="last_updated"
+                               value="{{ date_filter_state.last_updated.from }}">
+                    </label>
+                    <label>To
+                        <input type="date" data-date-to="last_updated"
+                               value="{{ date_filter_state.last_updated.to }}">
+                    </label>
+                    <p class="filter-date-error" data-date-error="last_updated"
+                       aria-live="polite" {% if not date_filter_state.last_updated.error %}hidden{% endif %}>{{ date_filter_state.last_updated.error }}</p>
+                </div>
+            </div>
         </section>
         <section class="filter-section" data-filter-section="date-saved">
             <button class="filter-section-toggle" type="button" id="filter-date-saved-toggle"
                     aria-expanded="false" aria-controls="filter-date-saved-content">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.5.87l-4.5-2.58a2 2 0 0 0-2 0l-4.5 2.58A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg>
                 <span class="filter-section-label">Date saved</span>
-                <span class="filter-selection-summary">Any time</span>
+                <span class="filter-selection-summary" data-date-summary="date_saved">{{ date_filter_state.date_saved.summary }}</span>
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
-            <div class="filter-section-content filter-placeholder" id="filter-date-saved-content" hidden>Available in a future update.</div>
+            <div class="filter-section-content" id="filter-date-saved-content" hidden>
+                <div class="filter-date-options" role="radiogroup" aria-label="Date saved"
+                     data-date-filter-options="date_saved">
+                    {% for value, label in date_filter_options %}
+                    <label class="filter-date-option" data-selected="{% if date_filter_state.date_saved.period == value %}true{% else %}false{% endif %}">
+                        <span>{{ label }}</span>
+                        <input type="radio" name="date_saved" value="{{ value }}"
+                               {% if date_filter_state.date_saved.period == value %}checked{% endif %}>
+                    </label>
+                    {% endfor %}
+                </div>
+                <div class="filter-custom-range" data-date-custom="date_saved"
+                     {% if date_filter_state.date_saved.period != "custom" %}hidden{% endif %}>
+                    <label>From
+                        <input type="date" data-date-from="date_saved"
+                               value="{{ date_filter_state.date_saved.from }}">
+                    </label>
+                    <label>To
+                        <input type="date" data-date-to="date_saved"
+                               value="{{ date_filter_state.date_saved.to }}">
+                    </label>
+                    <p class="filter-date-error" data-date-error="date_saved"
+                       aria-live="polite" {% if not date_filter_state.date_saved.error %}hidden{% endif %}>{{ date_filter_state.date_saved.error }}</p>
+                </div>
+            </div>
         </section>
         <section class="filter-section" data-filter-section="story-status">
             <button class="filter-section-toggle" type="button" id="filter-story-status-toggle"
                     aria-expanded="false" aria-controls="filter-story-status-content">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8"/></svg>
                 <span class="filter-section-label">Story status</span>
-                <span class="filter-selection-summary">All stories</span>
+                <span class="filter-selection-summary" data-story-status-summary>{{ story_status_state.label }}</span>
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
-            <div class="filter-section-content filter-placeholder" id="filter-story-status-content" hidden>Available in a future update.</div>
+            <div class="filter-section-content" id="filter-story-status-content" hidden>
+                <div class="filter-date-options" role="radiogroup" aria-label="Story status"
+                     data-story-status-options>
+                    {% for value, label, description in story_status_options %}
+                    <label class="filter-date-option filter-status-option"
+                           data-selected="{% if story_status_state.value == value %}true{% else %}false{% endif %}">
+                        <span class="filter-status-copy">
+                            <strong>{{ label }}</strong>
+                            <small>{{ description }}</small>
+                        </span>
+                        <input type="radio" name="story_status" value="{{ value }}"
+                               {% if story_status_state.value == value %}checked{% endif %}>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
         </section>
     </div>
     <footer class="filters-popup-footer">

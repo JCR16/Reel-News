@@ -128,10 +128,27 @@ html.saved-stories-document {
   white-space: nowrap;
 }
 
+.saved-active-topic {
+  background: var(--story-topic-pill-background);
+  color: var(--story-topic-pill-color);
+}
+
+.saved-active-topic > span:not(.saved-active-filter-remove) {
+  font-weight: 500;
+}
+
 .saved-active-tag {
   border-color: rgba(181, 198, 217, 0.28);
   background: rgba(181, 198, 217, 0.06);
   color: #b5c6d9;
+  font-size: 12px;
+}
+
+.saved-active-date,
+.saved-active-status {
+  border-color: rgba(128, 191, 255, 0.34);
+  background: rgba(128, 191, 255, 0.08);
+  color: #c6ddf3;
   font-size: 12px;
 }
 

@@ -116,13 +116,21 @@
 }
 
 .filter-section-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 700;
 }
 
 .filter-selection-summary {
+  max-width: 42%;
+  min-width: 0;
+  overflow: hidden;
   margin-inline-start: auto;
   color: #b5c6d9;
   font-size: 12px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -290,6 +298,113 @@
   background: #22394d;
 }
 
+.filter-date-options {
+  display: grid;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #131c29;
+}
+
+.filter-date-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  color: #e7e9ec;
+  cursor: pointer;
+}
+
+.filter-date-option:hover {
+  background: #29384b;
+}
+
+.filter-date-option[data-selected="true"] {
+  background: #22394d;
+}
+
+.filter-status-option {
+  min-height: 58px;
+}
+
+.filter-status-copy {
+  display: grid;
+  gap: 2px;
+}
+
+.filter-status-copy small {
+  color: #b5c6d9;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.filter-date-option input[type="radio"] {
+  appearance: none;
+  flex: 0 0 18px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid #8495a9;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.filter-date-option input[type="radio"]:checked {
+  border-color: #80bfff;
+  background: #80bfff;
+  box-shadow: inset 0 0 0 4px #131c29;
+}
+
+.filter-date-option input[type="radio"]:focus-visible {
+  outline: 2px solid #80bfff;
+  outline-offset: 2px;
+}
+
+.filter-custom-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
+.filter-custom-range label {
+  display: grid;
+  gap: 4px;
+  color: #b5c6d9;
+  font-size: 12px;
+}
+
+.filter-custom-range input[type="date"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 5px 8px;
+  border: 1px solid #435469;
+  border-radius: 7px;
+  background: #131c29;
+  color: #f4f7fb;
+  color-scheme: dark;
+  font: inherit;
+}
+
+.filter-custom-range input[aria-invalid="true"] {
+  border-color: #ff9a8b;
+}
+
+.filter-date-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #ffb4a2;
+  font-size: 12px;
+}
+
 .scope-options [role="checkbox"]::after,
 .filters-options [role="checkbox"]::after {
   content: "";
@@ -378,6 +493,12 @@
   .filter-selected,
   .filters-options {
     overflow-y: scroll;
+  }
+}
+
+@media (max-width: 360px) {
+  .filter-custom-range {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -12,9 +12,15 @@ from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle, Tag
 from .services.saved_search import (
+    DATE_FILTER_OPTIONS,
+    STORY_STATUS_OPTIONS,
     SCOPES,
+    filter_stories_by_dates,
+    filter_stories_by_status,
     filter_stories_by_tags,
     published_bookmark_revisions,
+    saved_date_filter_state,
+    saved_story_status_state,
     saved_scope,
     search_saved_stories,
 )
@@ -91,14 +97,22 @@ def feed(request):
             return redirect_to_login(request.get_full_path())
         filter_choices = _saved_filter_choices() if saved_only else None
         selected_filter_ids = _saved_filter_ids(request.GET, filter_choices) if saved_only else None
+        date_filter_states, date_ranges = (
+            saved_date_filter_state(request.GET) if saved_only else (None, None)
+        )
+        story_status_state = saved_story_status_state(request.GET) if saved_only else None
         stories = _load_feed_stories(
             request,
             saved_only=saved_only,
             selected_filter_ids=selected_filter_ids,
+            date_ranges=date_ranges,
+            story_status=story_status_state["value"] if saved_only else "all",
         )
         query = request.GET.get("q", "").strip() if saved_only else ""
         filters_active = bool(
-            selected_filter_ids and any(selected_filter_ids.values())
+            (selected_filter_ids and any(selected_filter_ids.values()))
+            or date_ranges
+            or (story_status_state and story_status_state["active"])
         )
         total = (
             get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count()
@@ -120,6 +134,13 @@ def feed(request):
         context["sorting"] = _sort_saved(stories, request.GET)
         context["filter_choices"] = filter_choices
         context["selected_filter_ids"] = selected_filter_ids
+        context["date_filter_options"] = DATE_FILTER_OPTIONS
+        context["date_filter_state"] = date_filter_states
+        context["story_status_options"] = STORY_STATUS_OPTIONS
+        context["story_status_state"] = story_status_state
+        context["selected_date_filters"] = {
+            key: state for key, state in date_filter_states.items() if state["active"]
+        }
         context["selected_filter_choices"] = {
             category: [
                 choice for choice in filter_choices[category]
@@ -139,7 +160,10 @@ def _revision_source_count():
     return Coalesce(Subquery(source_counts), 0)
 
 
-def _load_feed_stories(request, *, saved_only=False, selected_filter_ids=None):
+def _load_feed_stories(
+    request, *, saved_only=False, selected_filter_ids=None, date_ranges=None,
+    story_status="all",
+):
     bookmarked_ids = set()
     if saved_only:
         # The bookmark service includes publicly accessible archived stories
@@ -148,11 +172,17 @@ def _load_feed_stories(request, *, saved_only=False, selected_filter_ids=None):
         query = request.GET.get("q", "").strip()
         if query:
             bookmarks = search_saved_stories(bookmarks, query, saved_scope(request.GET))
+        bookmarks = filter_stories_by_status(bookmarks, story_status)
         if selected_filter_ids:
             bookmarks = filter_stories_by_tags(
                 bookmarks,
                 topic_ids=selected_filter_ids[Tag.Type.TOPIC],
                 tag_ids=selected_filter_ids[Tag.Type.TAG],
+            )
+        if date_ranges:
+            bookmarks = filter_stories_by_dates(
+                bookmarks,
+                date_ranges=date_ranges,
             )
         story_entries = (
             (bookmark.storyid, bookmark.datecreated)

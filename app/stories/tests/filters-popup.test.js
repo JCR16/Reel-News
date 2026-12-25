@@ -4,6 +4,11 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 
 const script = fs.readFileSync(require.resolve("../static/stories/js/filters-popup.js"), "utf8");
+const anyDateFilters = () => Object.fromEntries(
+    ["publication_date", "last_updated", "date_saved"].map(key => [
+        key, { period: "any", from: "", to: "" },
+    ]),
+);
 
 function createElement(attributes = {}) {
     const listeners = {};
@@ -15,9 +20,12 @@ function createElement(attributes = {}) {
         getAttribute(name) { return this.attributes[name]; },
         addEventListener(name, listener) { listeners[name] = listener; },
         dispatch(name, event = {}) { listeners[name]?.(event); },
+        remove() { this.removed = true; },
         closest(selector) {
             for (let node = this; node; node = node.parentNode) {
                 if (selector === "[data-active-filter]" && node.hasActiveFilter) return node;
+                if (selector === "[data-active-date-filter]" && node.hasActiveDateFilter) return node;
+                if (selector === "[data-active-status-filter]" && node.hasActiveStatusFilter) return node;
                 if (selector === "[data-clear-active-filters]" && node.hasClearFilters) return node;
             }
             return null;
@@ -73,6 +81,46 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
     const summaries = { topics: createElement(), tags: createElement() };
     const resetButton = createElement();
     const doneCount = createElement();
+    const dateKeys = ["publication_date", "last_updated", "date_saved"];
+    const dateOptionGroups = {};
+    const dateInputs = {};
+    const dateCustomRanges = {};
+    const dateErrors = {};
+    const dateSummaries = {};
+    for (const key of dateKeys) {
+        const group = createElement();
+        const radios = ["any", "24h", "week", "month", "year", "custom"].map(value => {
+            const radio = createElement();
+            radio.value = value;
+            radio.parentElement = createElement();
+            radio.parentElement.dataset = {};
+            return radio;
+        });
+        group.querySelectorAll = () => radios;
+        dateOptionGroups[key] = { group, radios };
+        const custom = createElement();
+        custom.hidden = true;
+        dateCustomRanges[key] = custom;
+        dateInputs[key] = {
+            from: createElement(),
+            to: createElement(),
+        };
+        dateInputs[key].from.value = "";
+        dateInputs[key].to.value = "";
+        dateErrors[key] = createElement();
+        dateErrors[key].hidden = true;
+        dateSummaries[key] = createElement();
+    }
+    const storyStatusSummary = createElement();
+    const storyStatusOptions = createElement();
+    const storyStatusRadios = ["all", "active", "archived"].map(value => {
+        const radio = createElement();
+        radio.value = value;
+        radio.parentElement = createElement();
+        radio.parentElement.dataset = {};
+        return radio;
+    });
+    storyStatusOptions.querySelectorAll = () => storyStatusRadios;
     const contents = {};
     const sectionToggles = ["topics", "tags", "publication-date", "last-updated", "date-saved", "story-status"]
         .map(kind => {
@@ -90,6 +138,16 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
         if (selector.startsWith("#")) return contents[selector.slice(1)];
         if (selector === "[data-filters-done-count]") return doneCount;
         if (selector === "[data-filters-reset]") return resetButton;
+        if (selector === "[data-story-status-options]") return storyStatusOptions;
+        if (selector === "[data-story-status-summary]") return storyStatusSummary;
+        for (const key of dateKeys) {
+            if (selector === `[data-date-filter-options="${key}"]`) return dateOptionGroups[key].group;
+            if (selector === `[data-date-custom="${key}"]`) return dateCustomRanges[key];
+            if (selector === `[data-date-from="${key}"]`) return dateInputs[key].from;
+            if (selector === `[data-date-to="${key}"]`) return dateInputs[key].to;
+            if (selector === `[data-date-error="${key}"]`) return dateErrors[key];
+            if (selector === `[data-date-summary="${key}"]`) return dateSummaries[key];
+        }
         if (selector === '[data-filter-options="topics"]') return options.topics;
         if (selector === '[data-filter-options="tags"]') return options.tags;
         if (selector === '[data-filter-selected-header="topics"]') return selectedHeaders.topics;
@@ -141,7 +199,9 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
     return {
         toggle, popup, activeCount, topicsInput, choice, contents, sectionToggles,
         summaries, selectedPills, selectedHeaders, clearButtons, tagChoice, doneCount, documentListeners,
-        resetButton, storage, dispatchedEvents, location,
+        resetButton, dateOptionGroups, dateInputs, dateCustomRanges, dateErrors, dateSummaries,
+        storage, dispatchedEvents, location,
+        storyStatusRadios, storyStatusSummary,
         getSearchFocusCount: () => searchFocusCount,
     };
 }
@@ -237,7 +297,7 @@ test("category clear only removes that category and preserves its search and ope
     assert.equal(state.activeCount.textContent, "1");
     assert.equal(state.doneCount.textContent, "· 1 active filter");
     assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
-        topicIds: [], tagIds: ["8"],
+        topicIds: [], tagIds: ["8"], dateFilters: anyDateFilters(), storyStatus: "all",
     });
 });
 
@@ -249,6 +309,12 @@ test("saved filters restore per user when the URL has no filter parameters", () 
     assert.equal(state.activeCount.textContent, "2");
     assert.deepEqual(JSON.parse(JSON.stringify(state.dispatchedEvents[0].detail)), {
         topicIds: ["7"], tagIds: ["8"],
+        dateFilters: {
+            publication_date: { period: "any", from: "", to: "" },
+            last_updated: { period: "any", from: "", to: "" },
+            date_saved: { period: "any", from: "", to: "" },
+        },
+        storyStatus: "all",
     });
 });
 
@@ -262,8 +328,96 @@ test("URL filters take precedence over local state and invalid IDs are discarded
     assert.equal(state.tagChoice.getAttribute("aria-checked"), "false");
     assert.equal(state.location.search, "?filter=saved&topic=7");
     assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
-        topicIds: ["7"], tagIds: [],
+        topicIds: ["7"], tagIds: [], dateFilters: anyDateFilters(), storyStatus: "all",
     });
+});
+
+test("date range state restores from URL and takes precedence over local storage", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&publication_date=custom&publication_date_from=2026-04-01&publication_date_to=2026-04-08",
+        storedFilters: {
+            topicIds: [],
+            tagIds: [],
+            dateFilters: {
+                publication_date: { period: "week", from: "", to: "" },
+            },
+        },
+    });
+
+    const options = state.dateOptionGroups.publication_date;
+    assert.equal(options.radios.find(radio => radio.value === "custom").checked, true);
+    assert.equal(state.dateInputs.publication_date.from.value, "2026-04-01");
+    assert.equal(state.dateInputs.publication_date.to.value, "2026-04-08");
+    assert.equal(state.dateSummaries.publication_date.textContent, "2026-04-01 – 2026-04-08");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader"))
+        .dateFilters.publication_date.period, "custom");
+});
+
+test("each selected date category contributes one active filter", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&publication_date=week&last_updated=month&date_saved=year",
+    });
+
+    assert.equal(state.activeCount.textContent, "3");
+    assert.equal(state.doneCount.textContent, "· 3 active filters");
+});
+
+test("status selection updates the summary, counts, URL event, and stored state", () => {
+    const state = setup();
+    const active = state.storyStatusRadios.find(radio => radio.value === "active");
+
+    active.dispatch("change");
+
+    assert.equal(active.checked, true);
+    assert.equal(state.storyStatusSummary.textContent, "Active");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(state.doneCount.textContent, "· 1 active filter");
+    assert.equal(state.dispatchedEvents.at(-1).detail.storyStatus, "active");
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader")).storyStatus, "active");
+});
+
+test("status URL state takes precedence over local storage and invalid values normalize to all", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&story_status=archived",
+        storedFilters: { storyStatus: "active" },
+    });
+
+    assert.equal(state.storyStatusRadios.find(radio => radio.value === "archived").checked, true);
+    assert.equal(state.storyStatusSummary.textContent, "Archived");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader")).storyStatus, "archived");
+
+    const invalid = setup({
+        href: "https://example.test/?filter=saved&story_status=unknown",
+        storedFilters: { storyStatus: "active" },
+    });
+    assert.equal(invalid.location.search, "?filter=saved");
+    assert.equal(invalid.storyStatusSummary.textContent, "All stories");
+    assert.equal(invalid.activeCount.hidden, true);
+});
+
+test("removing the status pill clears only status and updates the active filter count", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&story_status=archived",
+    });
+    const pill = createElement();
+    pill.hasActiveStatusFilter = true;
+    pill.parentNode = createElement();
+    const icon = createElement();
+    icon.parentNode = pill;
+
+    state.documentListeners.click({
+        target: icon,
+        preventDefault() {},
+        stopPropagation() {},
+    });
+
+    assert.equal(pill.removed, true);
+    assert.equal(state.choice.getAttribute("aria-checked"), "true");
+    assert.equal(state.storyStatusSummary.textContent, "All stories");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader")).storyStatus, "all");
 });
 
 test("active filter removal only deselects its matching entry and keeps the popup state", () => {
@@ -292,22 +446,121 @@ test("active filter removal only deselects its matching entry and keeps the popu
     assert.equal(state.tagChoice.getAttribute("aria-checked"), "true");
     assert.equal(state.activeCount.textContent, "1");
     assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
-        topicIds: [], tagIds: ["8"],
+        topicIds: [], tagIds: ["8"], dateFilters: anyDateFilters(), storyStatus: "all",
     });
 });
 
-test("Reset all stores empty selections so cleared filters are not restored", () => {
-    const state = setup({ storedFilters: { topicIds: ["7"], tagIds: ["8"] } });
+test("active date-pill removal clears only its date category", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&date_saved=week",
+    });
+    const pill = createElement();
+    pill.hasActiveDateFilter = true;
+    pill.dataset = { activeDateFilter: "date_saved" };
+    const icon = createElement();
+    icon.parentNode = pill;
+
+    state.documentListeners.click({
+        target: icon,
+        preventDefault() {},
+        stopPropagation() {},
+    });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "true");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(state.dateSummaries.date_saved.textContent, "Any time");
+    assert.equal(pill.removed, true);
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader"))
+        .dateFilters.date_saved.period, "any");
+});
+
+test("Reset all stores empty date and tag selections so they are not restored", () => {
+    const state = setup({
+        storedFilters: {
+            topicIds: ["7"],
+            tagIds: ["8"],
+            storyStatus: "archived",
+            dateFilters: {
+                publication_date: { period: "any", from: "", to: "" },
+                last_updated: { period: "any", from: "", to: "" },
+                date_saved: { period: "week", from: "", to: "" },
+            },
+        },
+    });
 
     state.resetButton.dispatch("click");
 
     assert.equal(state.choice.getAttribute("aria-checked"), "false");
     assert.equal(state.tagChoice.getAttribute("aria-checked"), "false");
     assert.equal(state.activeCount.hidden, true);
+    assert.equal(state.storyStatusSummary.textContent, "All stories");
     assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
-        topicIds: [], tagIds: [],
+        topicIds: [], tagIds: [], dateFilters: anyDateFilters(), storyStatus: "all",
     });
     assert.deepEqual(JSON.parse(JSON.stringify(state.dispatchedEvents.at(-1).detail)), {
         topicIds: [], tagIds: [],
+        dateFilters: anyDateFilters(),
+        storyStatus: "all",
     });
+});
+
+test("Clear all removes date and topic filters and persists the empty state", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&date_saved=week&story_status=active",
+    });
+    const clearAll = createElement();
+    clearAll.hasClearFilters = true;
+
+    state.documentListeners.click({
+        target: clearAll,
+        preventDefault() {},
+        stopPropagation() {},
+    });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "false");
+    assert.equal(state.activeCount.hidden, true);
+    assert.equal(state.dateSummaries.date_saved.textContent, "Any time");
+    assert.equal(state.storyStatusSummary.textContent, "All stories");
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")), {
+        topicIds: [], tagIds: [], dateFilters: anyDateFilters(), storyStatus: "all",
+    });
+});
+
+test("date preset selections update summaries, counts, and persistent filter state", () => {
+    const state = setup();
+    const week = state.dateOptionGroups.publication_date.radios.find(radio => radio.value === "week");
+
+    week.dispatch("change", { target: week });
+
+    assert.equal(week.checked, true);
+    assert.equal(state.dateSummaries.publication_date.textContent, "Past week");
+    assert.equal(state.activeCount.textContent, "1");
+    assert.equal(state.doneCount.textContent, "· 1 active filter");
+    assert.deepEqual(JSON.parse(state.storage.get("reelNews.saved.filters.reader")).dateFilters, {
+        publication_date: { period: "week", from: "", to: "" },
+        last_updated: { period: "any", from: "", to: "" },
+        date_saved: { period: "any", from: "", to: "" },
+    });
+});
+
+test("custom date ranges remain inactive until complete and valid", () => {
+    const state = setup();
+    const custom = state.dateOptionGroups.publication_date.radios.find(radio => radio.value === "custom");
+    custom.dispatch("change", { target: custom });
+    state.dateInputs.publication_date.from.value = "2026-04-04";
+    state.dateInputs.publication_date.from.dispatch("change", {
+        target: state.dateInputs.publication_date.from,
+    });
+
+    assert.equal(state.dateCustomRanges.publication_date.hidden, false);
+    assert.equal(state.dateErrors.publication_date.hidden, false);
+    assert.equal(state.activeCount.hidden, true);
+
+    state.dateInputs.publication_date.to.value = "2026-04-04";
+    state.dateInputs.publication_date.to.dispatch("change", {
+        target: state.dateInputs.publication_date.to,
+    });
+    assert.equal(state.dateErrors.publication_date.hidden, true);
+    assert.equal(state.dateSummaries.publication_date.textContent, "2026-04-04 – 2026-04-04");
+    assert.equal(state.activeCount.textContent, "1");
 });

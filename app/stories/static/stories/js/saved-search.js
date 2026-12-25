@@ -66,6 +66,7 @@
     const choices = [...picker.querySelectorAll("[data-scope]")];
     const labels = new Map(choices.map(button => [button.dataset.scope, button.querySelector("strong").textContent]));
     const fields = [...labels.keys()].filter(key => key !== "all");
+    const dateFilterKeys = ["publication_date", "last_updated", "date_saved"];
     function normalize(keys) {
         const selected = fields.filter(key => keys.includes(key));
         return keys.includes("all") || !selected.length || selected.length === fields.length
@@ -87,14 +88,61 @@
         }
     }
 
-    function setFilterFields(topicIds, tagIds) {
-        form.querySelectorAll('input[name="topic"], input[name="tag"]').forEach(field => field.remove());
+    function dateFiltersFromParams(params) {
+        return Object.fromEntries(dateFilterKeys.map(key => {
+            const period = params.get(key) ||
+                (params.has(`${key}_from`) || params.has(`${key}_to`) ? "custom" : "any");
+            return [key, {
+                period,
+                from: params.get(`${key}_from`) || "",
+                to: params.get(`${key}_to`) || "",
+            }];
+        }));
+    }
+
+    function dateFiltersFromForm(formData) {
+        return Object.fromEntries(dateFilterKeys.map(key => [key, {
+            period: formData.get(key) || "any",
+            from: formData.get(`${key}_from`) || "",
+            to: formData.get(`${key}_to`) || "",
+        }]));
+    }
+
+    function setFilterFields(topicIds, tagIds, dateFilters, storyStatus = "all") {
+        const names = ["topic", "tag", "story_status", ...dateFilterKeys.flatMap(key => [
+            key, `${key}_from`, `${key}_to`,
+        ])];
+        form.querySelectorAll(names.map(name => `input[name="${name}"]`).join(", "))
+            .forEach(field => field.remove());
         for (const [name, ids] of [["topic", topicIds], ["tag", tagIds]]) {
             for (const id of ids) {
                 const field = document.createElement("input");
                 field.type = "hidden";
                 field.name = name;
                 field.value = id;
+                form.append(field);
+            }
+        }
+        if (storyStatus !== "all") {
+            const field = document.createElement("input");
+            field.type = "hidden";
+            field.name = "story_status";
+            field.value = storyStatus;
+            form.append(field);
+        }
+        for (const key of dateFilterKeys) {
+            const state = dateFilters?.[key] ?? { period: "any", from: "", to: "" };
+            if (state.period === "any") continue;
+            const values = [[key, state.period]];
+            if (state.period === "custom") {
+                if (state.from) values.push([`${key}_from`, state.from]);
+                if (state.to) values.push([`${key}_to`, state.to]);
+            }
+            for (const [name, value] of values) {
+                const field = document.createElement("input");
+                field.type = "hidden";
+                field.name = name;
+                field.value = value;
                 form.append(field);
             }
         }
@@ -118,6 +166,23 @@
             url.searchParams.delete(name);
             for (const value of values) url.searchParams.append(name, value);
         }
+        const dateFilters = filters?.dateFilters ?? dateFiltersFromForm(formData);
+        const storyStatus = filters?.storyStatus ?? formData.get("story_status") ?? "all";
+        for (const key of dateFilterKeys) {
+            url.searchParams.delete(key);
+            url.searchParams.delete(`${key}_from`);
+            url.searchParams.delete(`${key}_to`);
+            const state = dateFilters[key] ?? { period: "any", from: "", to: "" };
+            if (state.period !== "any") {
+                url.searchParams.append(key, state.period);
+                if (state.period === "custom") {
+                    if (state.from) url.searchParams.append(`${key}_from`, state.from);
+                    if (state.to) url.searchParams.append(`${key}_to`, state.to);
+                }
+            }
+        }
+        url.searchParams.delete("story_status");
+        if (storyStatus !== "all") url.searchParams.append("story_status", storyStatus);
         const grid = page.querySelector(".saved-stories-grid");
         grid.setAttribute("aria-busy", "true");
         try {
@@ -136,7 +201,12 @@
             if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
             else if (currentFilters) currentFilters.remove();
             else if (nextFilters) page.querySelector(".saved-tools").after(nextFilters);
-            setFilterFields(url.searchParams.getAll("topic"), url.searchParams.getAll("tag"));
+            setFilterFields(
+                url.searchParams.getAll("topic"),
+                url.searchParams.getAll("tag"),
+                dateFiltersFromParams(url.searchParams),
+                url.searchParams.get("story_status") || "all",
+            );
             for (const selector of [".saved-search a", ".saved-sort-options a"]) {
                 const links = next.querySelectorAll(selector);
                 page.querySelectorAll(selector).forEach((link, i) => link.href = links[i].href);
@@ -154,8 +224,8 @@
         }
     }
     document.addEventListener("saved-filters-change", event => {
-        const { topicIds, tagIds } = event.detail;
-        setFilterFields(topicIds, tagIds);
+        const { topicIds, tagIds, dateFilters, storyStatus } = event.detail;
+        setFilterFields(topicIds, tagIds, dateFilters, storyStatus);
         refreshResults(event.detail);
     });
     window.addEventListener("pagehide", () => pending?.abort());
