@@ -2,17 +2,27 @@
 # Reel News team: Handles registration, account updates, and bookmark requests and responses.
 # Integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 
+import json
+
 from django.contrib.auth import get_user_model, login, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
 from .forms import SignUpForm, UsernameForm, EmailChangeForm
 
-from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from stories.models import Story
+from .services.saved_filter_sets import (
+    SavedFilterSetError,
+    create_filter_set,
+    delete_filter_set,
+    list_filter_sets,
+    update_filter_set,
+)
 from .services.bookmark_manager import (
     bookmark_story,
     unbookmark_story,
@@ -162,6 +172,67 @@ def list_bookmarks(request):
         "count": len(data),
         "bookmarks": data,
     }, status=200)
+
+
+def _saved_filter_set_error(error):
+    response = {"error": str(error)}
+    if error.errors:
+        response["errors"] = error.errors
+    return JsonResponse(response, status=error.status_code)
+
+
+def _saved_filter_set_payload(request):
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, JsonResponse({
+            "error": "Invalid JSON request body.",
+            "errors": {"request": ["Provide a valid JSON object."]},
+        }, status=400)
+    if not isinstance(payload, dict):
+        return None, JsonResponse({
+            "error": "Invalid JSON request body.",
+            "errors": {"request": ["Provide a valid JSON object."]},
+        }, status=400)
+    return payload, None
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def saved_filter_sets(request):
+    if request.method == "GET":
+        filter_sets = list_filter_sets(request.user)
+        return JsonResponse({
+            "count": len(filter_sets),
+            "filter_sets": filter_sets,
+        })
+
+    payload, error_response = _saved_filter_set_payload(request)
+    if error_response:
+        return error_response
+    try:
+        filter_set = create_filter_set(request.user, payload)
+    except SavedFilterSetError as error:
+        return _saved_filter_set_error(error)
+    return JsonResponse({"filter_set": filter_set}, status=201)
+
+
+@login_required
+@require_http_methods(["PATCH", "DELETE"])
+def saved_filter_set_detail(request, filter_set_id):
+    try:
+        if request.method == "DELETE":
+            delete_filter_set(request.user, filter_set_id)
+            return HttpResponse(status=204)
+
+        payload, error_response = _saved_filter_set_payload(request)
+        if error_response:
+            return error_response
+        filter_set = update_filter_set(request.user, filter_set_id, payload)
+    except SavedFilterSetError as error:
+        return _saved_filter_set_error(error)
+    return JsonResponse({"filter_set": filter_set})
+
 
 @login_required
 def account_settings(request):

@@ -108,8 +108,8 @@
         }]));
     }
 
-    function setFilterFields(topicIds, tagIds, dateFilters, storyStatus = "all") {
-        const names = ["topic", "tag", "story_status", ...dateFilterKeys.flatMap(key => [
+    function setFilterFields(topicIds, tagIds, dateFilters, storyStatus = "all", filterSetId = null) {
+        const names = ["topic", "tag", "story_status", "filter_set", ...dateFilterKeys.flatMap(key => [
             key, `${key}_from`, `${key}_to`,
         ])];
         form.querySelectorAll(names.map(name => `input[name="${name}"]`).join(", "))
@@ -128,6 +128,13 @@
             field.type = "hidden";
             field.name = "story_status";
             field.value = storyStatus;
+            form.append(field);
+        }
+        if (filterSetId) {
+            const field = document.createElement("input");
+            field.type = "hidden";
+            field.name = "filter_set";
+            field.value = filterSetId;
             form.append(field);
         }
         for (const key of dateFilterKeys) {
@@ -165,6 +172,12 @@
         ]) {
             url.searchParams.delete(name);
             for (const value of values) url.searchParams.append(name, value);
+        }
+        if (filters && Object.prototype.hasOwnProperty.call(filters, "filterSetId")) {
+            url.searchParams.delete("filter_set");
+            if (filters.filterSetId) {
+                url.searchParams.set("filter_set", filters.filterSetId);
+            }
         }
         const dateFilters = filters?.dateFilters ?? dateFiltersFromForm(formData);
         const storyStatus = filters?.storyStatus ?? formData.get("story_status") ?? "all";
@@ -206,6 +219,7 @@
                 url.searchParams.getAll("tag"),
                 dateFiltersFromParams(url.searchParams),
                 url.searchParams.get("story_status") || "all",
+                url.searchParams.get("filter_set"),
             );
             for (const selector of [".saved-search a", ".saved-sort-options a"]) {
                 const links = next.querySelectorAll(selector);
@@ -224,8 +238,8 @@
         }
     }
     document.addEventListener("saved-filters-change", event => {
-        const { topicIds, tagIds, dateFilters, storyStatus } = event.detail;
-        setFilterFields(topicIds, tagIds, dateFilters, storyStatus);
+        const { topicIds, tagIds, dateFilters, storyStatus, filterSetId } = event.detail;
+        setFilterFields(topicIds, tagIds, dateFilters, storyStatus, filterSetId);
         refreshResults(event.detail);
     });
     window.addEventListener("pagehide", () => pending?.abort());

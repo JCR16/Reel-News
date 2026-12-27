@@ -364,3 +364,15 @@ class SavedSearchTests(PublicStoryTestCase):
         response = self.client.get("/?q=unmatched")
         self.assertContains(response, "Ocean research")
         self.assertNotContains(response, 'class="saved-search"')
+
+    def test_saved_filter_set_association_is_carried_by_saved_search_controls(self):
+        response = self.client.get("/?filter=saved&filter_set=12")
+        self.assertContains(response, 'data-saved-filter-sets')
+        self.assertContains(response, 'data-api-url="/accounts/filter-sets/"')
+        self.assertContains(response, 'name="filter_set" value="12"')
+        self.assertContains(response, 'role="tablist" aria-label="Filter views"')
+        self.assertContains(response, 'data-filters-panel="filters"')
+        self.assertContains(response, 'data-filters-panel="sets"')
+        self.assertContains(response, 'data-filter-set-context')
+        self.assertContains(response, 'data-context-save')
+        self.assertNotContains(response, 'data-filter-section="saved-filter-sets"')

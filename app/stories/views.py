@@ -4,6 +4,7 @@
 
 
 from django.contrib.auth.views import redirect_to_login
+from django.conf import settings
 from django.db import InterfaceError, OperationalError
 from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower, Trim
@@ -149,6 +150,17 @@ def feed(request):
             for category in (Tag.Type.TOPIC, Tag.Type.TAG)
         }
         context["filters_active"] = filters_active
+        requested_filter_set_id = request.GET.get("filter_set", "")
+        context["saved_filter_set_id"] = (
+            requested_filter_set_id
+            if requested_filter_set_id.isascii()
+            and requested_filter_set_id.isdecimal()
+            and 0 < int(requested_filter_set_id) <= 2_147_483_647
+            else ""
+        )
+        context["saved_filter_set_limit"] = getattr(
+            settings, "SAVED_FILTER_SET_LIMIT", 25,
+        )
     return render(request, "stories/feed.html", context)
 
 

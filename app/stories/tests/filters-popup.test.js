@@ -315,6 +315,7 @@ test("saved filters restore per user when the URL has no filter parameters", () 
             date_saved: { period: "any", from: "", to: "" },
         },
         storyStatus: "all",
+        filterSetId: null,
     });
 });
 
@@ -501,6 +502,7 @@ test("Reset all stores empty date and tag selections so they are not restored", 
         topicIds: [], tagIds: [],
         dateFilters: anyDateFilters(),
         storyStatus: "all",
+        filterSetId: null,
     });
 });
 
@@ -563,4 +565,76 @@ test("custom date ranges remain inactive until complete and valid", () => {
     assert.equal(state.dateErrors.publication_date.hidden, true);
     assert.equal(state.dateSummaries.publication_date.textContent, "2026-04-04 – 2026-04-04");
     assert.equal(state.activeCount.textContent, "1");
+});
+
+test("applying a saved set replaces every selected category and persists its association", () => {
+    const state = setup({
+        storedFilters: {
+            topicIds: ["7"],
+            tagIds: ["8"],
+            storyStatus: "active",
+            dateFilters: {
+                publication_date: { period: "24h", from: "", to: "" },
+            },
+        },
+    });
+
+    state.documentListeners["saved-filter-set-apply"]({
+        detail: {
+            filterSetId: 12,
+            configuration: {
+                version: 1,
+                filters: {
+                    topics: [],
+                    tags: [8],
+                    publication_date: { period: "week" },
+                    last_updated: { period: "any" },
+                    date_saved: { period: "custom", from: "2026-04-01", to: "2026-04-08" },
+                    story_status: "archived",
+                },
+            },
+        },
+    });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "false");
+    assert.equal(state.tagChoice.getAttribute("aria-checked"), "true");
+    assert.equal(state.dateSummaries.publication_date.textContent, "Past week");
+    assert.equal(state.dateSummaries.date_saved.textContent, "2026-04-01 – 2026-04-08");
+    assert.equal(state.storyStatusSummary.textContent, "Archived");
+    const stored = JSON.parse(state.storage.get("reelNews.saved.filters.reader"));
+    assert.equal(stored.filterSetId, "12");
+    assert.deepEqual(stored.topicIds, []);
+    assert.equal(stored.storyStatus, "archived");
+    assert.equal(state.dispatchedEvents.at(-1).detail.filterSetId, "12");
+});
+
+test("Reset all clears the saved set association", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&filter_set=12",
+        storedFilters: { filterSetId: "99" },
+    });
+
+    state.resetButton.dispatch("click");
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "false");
+    assert.equal(JSON.parse(state.storage.get("reelNews.saved.filters.reader")).filterSetId, undefined);
+    assert.equal(state.dispatchedEvents.at(-1).detail.filterSetId, null);
+});
+
+test("deleting an applied set clears only its association", () => {
+    const state = setup({
+        href: "https://example.test/?filter=saved&topic=7&story_status=archived&filter_set=12",
+    });
+
+    state.documentListeners["saved-filter-set-association-change"]({
+        detail: { filterSetId: null },
+    });
+
+    assert.equal(state.choice.getAttribute("aria-checked"), "true");
+    assert.equal(state.storyStatusSummary.textContent, "Archived");
+    const stored = JSON.parse(state.storage.get("reelNews.saved.filters.reader"));
+    assert.deepEqual(stored.topicIds, ["7"]);
+    assert.equal(stored.storyStatus, "archived");
+    assert.equal(stored.filterSetId, undefined);
+    assert.equal(state.dispatchedEvents.at(-1).detail.filterSetId, null);
 });

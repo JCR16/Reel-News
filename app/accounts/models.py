@@ -45,3 +45,34 @@ class Bookmark(models.Model):
 
     def __str__(self):
         return f"User {self.userid_id} - Story {self.storyid_id}"
+
+
+class SavedFilterSet(models.Model):
+    filtersetid = models.AutoField(
+        db_column="filterSetID",
+        primary_key=True,
+    )
+    userid = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        db_column="userID",
+        related_name="saved_filter_sets",
+    )
+    name = models.CharField(max_length=80)
+    description = models.CharField(max_length=255, blank=True, null=True)
+    configuration = models.JSONField()
+    createdat = models.DateTimeField(
+        auto_now_add=True,
+        db_column="createdAt",
+    )
+    updatedat = models.DateTimeField(
+        auto_now=True,
+        db_column="updatedAt",
+    )
+
+    class Meta:
+        managed = False
+        db_table = "savedfilterset"
+
+    def __str__(self):
+        return self.name

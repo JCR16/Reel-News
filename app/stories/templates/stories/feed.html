@@ -42,7 +42,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 
 <body{% if saved_only %} class="saved-stories-page"{% endif %}>
     {% if saved_only %}
-        {% include "stories/_saved_stories.html" with stories=stories sorting=sorting request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices date_filter_state=date_filter_state selected_date_filters=selected_date_filters story_status_state=story_status_state only %}
+        {% include "stories/_saved_stories.html" with stories=stories sorting=sorting request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices date_filter_state=date_filter_state selected_date_filters=selected_date_filters story_status_state=story_status_state saved_filter_set_id=saved_filter_set_id only %}
     {% else %}
     <section id="center">
         <div class="feed">

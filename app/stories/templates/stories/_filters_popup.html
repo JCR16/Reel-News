@@ -8,6 +8,24 @@
         <button class="filters-close" type="button" aria-label="Close filters" data-filters-close>&times;</button>
     </header>
     <div class="filters-popup-content">
+        <div class="filters-popup-tabs" role="tablist" aria-label="Filter views">
+            <button id="filters-tab" class="filters-popup-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="filters-tab-panel" tabindex="0"
+                    data-filters-tab="filters">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></svg>
+                <span>Filters</span>
+                <span class="filters-popup-tab-count" data-filters-tab-count>0</span>
+            </button>
+            <button id="sets-tab" class="filters-popup-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="sets-tab-panel" tabindex="-1"
+                    data-filters-tab="sets">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                <span>Sets</span>
+                <span class="filters-popup-tab-count" data-sets-tab-count>0</span>
+            </button>
+        </div>
+        <div class="filters-tab-panel" id="filters-tab-panel" role="tabpanel"
+             aria-labelledby="filters-tab" data-filters-panel="filters" tabindex="0">
         <section class="filter-section" data-filter-section="topics">
             <button class="filter-section-toggle" type="button" id="filter-topics-toggle"
                     aria-expanded="false" aria-controls="filter-topics-content">
@@ -199,6 +217,92 @@
                 </div>
             </div>
         </section>
+        <section class="filter-set-context" data-filter-set-context aria-live="polite" hidden>
+            <div class="filter-set-context-save" data-filter-context-save-panel hidden>
+                <button class="filter-set-context-save-button" type="button" data-context-save>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                    Save filter set
+                </button>
+                <p class="saved-filter-set-empty-hint" data-filter-context-empty-hint hidden>
+                    Select at least one filter to save a set.
+                </p>
+                <p class="saved-filter-set-empty-hint" data-filter-context-limit-hint hidden>
+                    You have reached the saved filter set limit.
+                </p>
+            </div>
+            <div class="filter-set-context-applied" data-filter-context-applied hidden>
+                <svg class="filter-set-context-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                <div class="filter-set-context-copy">
+                    <span>Applied filter set</span>
+                    <strong data-filter-context-name></strong>
+                </div>
+                <span class="filter-set-context-check" aria-label="Applied">✓</span>
+            </div>
+            <div class="filter-set-context-modified" data-filter-context-modified hidden>
+                <div class="filter-set-context-heading">
+                    <svg class="filter-set-context-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+                    <div class="filter-set-context-copy">
+                        <span>Applied filter set</span>
+                        <strong data-filter-context-modified-name></strong>
+                    </div>
+                    <span class="filter-set-modified-badge">Modified</span>
+                </div>
+                <div class="filter-set-context-actions" data-filter-context-actions></div>
+                <p class="filter-set-context-error" data-filter-context-error role="alert" hidden></p>
+            </div>
+        </section>
+        </div>
+        <div class="filters-tab-panel filters-tab-panel-sets" id="sets-tab-panel" role="tabpanel"
+             aria-labelledby="sets-tab" data-filters-panel="sets" tabindex="0" hidden>
+            <div class="saved-filter-sets" data-saved-filter-sets
+                 data-api-url="{% url 'saved_filter_sets' %}"
+                 data-limit="{{ saved_filter_set_limit }}"
+                 data-saved-filter-user="{{ request.user.pk|default_if_none:'' }}">
+                <div class="saved-filter-set-list" data-saved-filter-set-list aria-live="polite">
+                    <p class="filter-placeholder" role="status">Loading saved filter sets…</p>
+                </div>
+                <p class="saved-filter-set-message" data-saved-filter-set-message
+                   role="status" aria-live="polite" hidden></p>
+                <p class="saved-filter-set-limit" data-saved-filter-set-limit>
+                    <span data-saved-filter-set-count>0</span> of {{ saved_filter_set_limit }} sets
+                </p>
+                <button class="saved-filter-set-create-trigger" type="button"
+                        data-save-current-filters disabled>
+                    <span aria-hidden="true">+</span> Save current filters
+                </button>
+                <p class="saved-filter-set-empty-hint" data-save-filter-set-empty-hint hidden>
+                    Select at least one filter to save a set.
+                </p>
+                <form class="saved-filter-set-form" data-save-filter-set-form hidden>
+                    {% csrf_token %}
+                    <p class="saved-filter-set-form-title" data-save-filter-set-title></p>
+                    <div class="saved-filter-set-field">
+                        <label for="saved-filter-set-name">Name</label>
+                        <input id="saved-filter-set-name" type="text" name="name"
+                               maxlength="80" required autocomplete="off"
+                               data-save-filter-set-name>
+                        <p id="saved-filter-set-name-error" class="saved-filter-set-field-error" data-field-error="name"
+                           role="alert" hidden></p>
+                    </div>
+                    <div class="saved-filter-set-field">
+                        <label for="saved-filter-set-description">
+                            Description <span>(optional)</span>
+                        </label>
+                        <textarea id="saved-filter-set-description" name="description"
+                                  maxlength="255" rows="2"
+                                  data-save-filter-set-description></textarea>
+                        <p id="saved-filter-set-description-error" class="saved-filter-set-field-error" data-field-error="description"
+                           role="alert" hidden></p>
+                    </div>
+                    <p class="saved-filter-set-form-error" data-save-filter-set-error
+                       role="alert" hidden></p>
+                    <div class="saved-filter-set-form-actions">
+                        <button type="button" data-save-filter-set-cancel>Cancel</button>
+                        <button type="submit" data-save-filter-set-submit>Save set</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
     <footer class="filters-popup-footer">
         <button type="button" class="filters-done" data-filters-done>Done <span data-filters-done-count></span></button>

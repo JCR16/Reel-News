@@ -6,9 +6,10 @@
 <script src="{% static 'stories/js/feed-session.js' %}" defer></script>
 <script src="{% static 'stories/js/navigation.js' %}" defer></script>
 {% if not feed_unavailable and user.is_authenticated %}
-<script src="{% static 'stories/js/saved-search.js' %}?v=story-status" defer></script>
+<script src="{% static 'stories/js/saved-search.js' %}?v=saved-filter-sets-v1" defer></script>
 {% endif %}
 {% if filters_enabled %}
-<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=story-status">
-<script src="{% static 'stories/js/filters-popup.js' %}?v=story-status" defer></script>
+<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=saved-filter-sets-v4">
+<script src="{% static 'stories/js/filters-popup.js' %}?v=saved-filter-sets-v4" defer></script>
+<script src="{% static 'stories/js/saved-filter-sets.js' %}?v=saved-filter-sets-v4" defer></script>
 {% endif %}

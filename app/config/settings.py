@@ -181,6 +181,8 @@ LOGIN_REDIRECT_URL = "feed"
 LOGOUT_REDIRECT_URL = "feed"
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+SAVED_FILTER_SET_LIMIT = int(os.getenv("SAVED_FILTER_SET_LIMIT", "25"))
+
 RESEND_API_KEY = os.environ["RESEND_API_KEY"]
 
 # Use the Reel News custom test runner for readable test output

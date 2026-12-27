@@ -33,6 +33,16 @@ urlpatterns = [
         views.list_bookmarks,
         name="list_bookmarks",
     ),
+    path(
+        "filter-sets/",
+        views.saved_filter_sets,
+        name="saved_filter_sets",
+    ),
+    path(
+        "filter-sets/<int:filter_set_id>/",
+        views.saved_filter_set_detail,
+        name="saved_filter_set_detail",
+    ),
 
     path("password-reset/",
          auth_views.PasswordResetView.as_view(

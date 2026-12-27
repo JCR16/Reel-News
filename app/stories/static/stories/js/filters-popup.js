@@ -24,6 +24,7 @@
     };
     const storyStatusValues = new Set(Object.keys(storyStatusLabels));
     let selectedStoryStatus = "all";
+    let selectedFilterSetId = null;
     const selectedDates = Object.fromEntries(
         dateCategoryKeys.map(key => [key, { period: "any", from: "", to: "" }]),
     );
@@ -90,12 +91,14 @@
     function persistFilters() {
         if (!storageKey) return;
         try {
-            localStorage.setItem(storageKey, JSON.stringify({
+            const state = {
                 topicIds: [...selected.topics.keys()],
                 tagIds: [...selected.tags.keys()],
                 dateFilters: copyDateFilters(),
                 storyStatus: selectedStoryStatus,
-            }));
+            };
+            if (selectedFilterSetId) state.filterSetId = selectedFilterSetId;
+            localStorage.setItem(storageKey, JSON.stringify(state));
         } catch {
             // Browser storage is optional; the URL remains the source of truth.
         }
@@ -109,6 +112,7 @@
                 tagIds: [...selected.tags.keys()],
                 dateFilters: copyDateFilters(),
                 storyStatus: selectedStoryStatus,
+                filterSetId: selectedFilterSetId,
             },
         }));
     }
@@ -206,6 +210,42 @@
             state.to = "";
         }
         selectedStoryStatus = "all";
+        selectedFilterSetId = null;
+        renderSelections();
+        applyFilters();
+    }
+
+    function validFilterSetId(value) {
+        const id = String(value ?? "");
+        return /^[1-9]\d*$/.test(id) && Number(id) <= 2147483647 ? id : null;
+    }
+
+    function applySavedFilterSet(detail) {
+        const configuration = detail?.configuration;
+        const filters = configuration?.filters;
+        if (configuration?.version !== 1 || !filters || typeof filters !== "object") return;
+
+        for (const kind of ["topics", "tags"]) {
+            selected[kind].clear();
+            const ids = Array.isArray(filters[kind]) ? new Set(filters[kind].map(String)) : new Set();
+            const options = popup.querySelector(`[data-filter-options="${kind}"]`);
+            for (const option of options.querySelectorAll("[data-filter-id]")) {
+                if (ids.has(option.dataset.filterId)) {
+                    selected[kind].set(option.dataset.filterId, option.dataset.filterName);
+                }
+            }
+        }
+        for (const key of dateCategoryKeys) {
+            const state = filters[key];
+            selectedDates[key] = {
+                period: state && datePeriods.has(state.period) ? state.period : "any",
+                from: state?.period === "custom" && typeof state.from === "string" ? state.from : "",
+                to: state?.period === "custom" && typeof state.to === "string" ? state.to : "",
+            };
+        }
+        selectedStoryStatus = storyStatusValues.has(filters.story_status)
+            ? filters.story_status : "all";
+        selectedFilterSetId = validFilterSetId(detail.filterSetId);
         renderSelections();
         applyFilters();
     }
@@ -222,9 +262,13 @@
     const dateParamNames = dateCategoryKeys.flatMap(key => [
         key, `${key}_from`, `${key}_to`,
     ]);
-    const hasUrlFilters = ["topic", "tag", "story_status", ...dateParamNames]
+    const hasUrlFilterParameters = ["topic", "tag", "story_status", ...dateParamNames]
         .some(name => params.has(name));
     const storedFilters = readStoredFilters();
+    selectedFilterSetId = params.has("filter_set")
+        ? validFilterSetId(params.get("filter_set"))
+        : hasUrlFilterParameters ? null : validFilterSetId(storedFilters?.filterSetId);
+    const hasUrlFilters = hasUrlFilterParameters || params.has("filter_set");
     for (const [kind, parameter, storedKey] of [
         ["topics", "topic", "topicIds"],
         ["tags", "tag", "tagIds"],
@@ -296,13 +340,19 @@
         if (selectedStoryStatus !== "all") {
             normalizedUrl.searchParams.append("story_status", selectedStoryStatus);
         }
+        normalizedUrl.searchParams.delete("filter_set");
+        if (selectedFilterSetId) {
+            normalizedUrl.searchParams.append("filter_set", selectedFilterSetId);
+        }
         if (normalizedUrl.search !== location.search) {
             history.replaceState(history.state, "", normalizedUrl);
         }
     }
     persistFilters();
     const pendingCustomRange = Object.values(selectedDates).some(state => state.period === "custom");
-    if (!hasUrlFilters && (selectedCount() || pendingCustomRange)) applyFilters();
+    if (!hasUrlFilters && (selectedCount() || pendingCustomRange || selectedFilterSetId)) {
+        applyFilters();
+    }
 
     function setOpen(open, restoreFocus = false) {
         popup.hidden = !open;
@@ -316,6 +366,13 @@
     popup.querySelector("[data-filters-close]").addEventListener("click", () => setOpen(false, true));
     popup.querySelector("[data-filters-done]").addEventListener("click", () => setOpen(false, true));
     popup.querySelector("[data-filters-reset]").addEventListener("click", clearAllSelections);
+    document.addEventListener("saved-filter-set-apply", event => {
+        applySavedFilterSet(event.detail);
+    });
+    document.addEventListener("saved-filter-set-association-change", event => {
+        selectedFilterSetId = validFilterSetId(event.detail?.filterSetId);
+        applyFilters();
+    });
 
     for (const kind of ["topics", "tags"]) {
         const options = popup.querySelector(`[data-filter-options="${kind}"]`);

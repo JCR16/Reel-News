@@ -18,6 +18,7 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
         <input type="hidden" name="filter" value="saved">
         <input type="hidden" name="sort" value="{{ sorting.key }}">
         <input type="hidden" name="direction" value="{{ sorting.direction }}">
+        {% if saved_filter_set_id %}<input type="hidden" name="filter_set" value="{{ saved_filter_set_id }}">{% endif %}
         {% for choice in selected_filter_choices.topic %}
             <input type="hidden" name="topic" value="{{ choice.id }}">
         {% endfor %}
