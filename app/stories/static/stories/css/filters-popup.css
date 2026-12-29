@@ -261,7 +261,7 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
   gap: 8px;
   min-height: 40px;
   margin-block-end: 6px;
-  padding-inline: 10px;
+  padding-inline: 10px 4px;
   border-radius: 9px;
   background: #131c29;
   color: #b5c6d9;
@@ -277,7 +277,9 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
   stroke-linecap: round;
 }
 
-.filter-search input {
+.filters-popup .filter-search input {
+  appearance: none;
+  box-shadow: none;
   width: 100%;
   min-width: 0;
   min-height: 40px;
@@ -289,13 +291,34 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
   font: inherit;
 }
 
+.filter-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.filter-search [data-clear-search] {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.filter-search input:placeholder-shown + [data-clear-search] {
+  visibility: hidden;
+}
+
 .filter-search input::placeholder {
   color: #b5c6d9;
 }
 
 .filter-search:focus-within {
-  outline: 2px solid #75b6ff;
-  outline-offset: 1px;
+  outline: 1px solid #75b6ff;
+  outline-offset: -1px;
 }
 
 .filter-selected-header {
@@ -1222,6 +1245,17 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
   .filter-selected,
   .filters-options {
     overflow-y: scroll;
+  }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  /* Overlay scrollbars don't reserve a gutter. Options already have 8px of padding. */
+  .filters-popup :is(.filters-tab-panel, .filter-selected) {
+    padding-inline-end: 8px;
+  }
+
+  .filters-popup :is(input:not([type="radio"]), textarea) {
+    font-size: 16px;
   }
 }
 

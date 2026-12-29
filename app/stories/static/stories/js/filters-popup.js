@@ -389,8 +389,9 @@
         noMatches.hidden = true;
         options.append(noMatches);
 
-        popup.querySelector(`[data-filter-search="${kind}"]`).addEventListener("input", event => {
-            const query = event.target.value.trim().toLocaleLowerCase();
+        const search = popup.querySelector(`[data-filter-search="${kind}"]`);
+        function filterOptions() {
+            const query = search.value.trim().toLocaleLowerCase();
             let visible = 0;
             for (const option of options.querySelectorAll("[data-filter-id]")) {
                 const matches = option.dataset.filterName.toLocaleLowerCase().includes(query);
@@ -398,6 +399,12 @@
                 if (matches) visible += 1;
             }
             noMatches.hidden = !query || visible > 0;
+        }
+        search.addEventListener("input", filterOptions);
+        popup.querySelector(`[data-clear-search="${kind}"]`).addEventListener("click", () => {
+            search.value = "";
+            filterOptions();
+            search.focus();
         });
 
         for (const option of options.querySelectorAll("[data-filter-id]")) {

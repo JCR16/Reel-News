@@ -35,11 +35,14 @@
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
             <div class="filter-section-content" id="filter-topics-content" hidden>
-                <label class="filter-search">
+                <div class="filter-search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
                     <input type="search" placeholder="Find topics..." aria-label="Find topics"
                            data-filter-search="topics" autocomplete="off">
-                </label>
+                    <button type="button" data-clear-search="topics" aria-label="Clear topic search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                </div>
                 <div class="filter-selected-header" data-filter-selected-header="topics" hidden>
                     <span>Selected topics</span>
                     <button type="button" aria-label="Clear selected topics" data-filter-clear="topics">Clear selection</button>
@@ -67,11 +70,14 @@
                 <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
             </button>
             <div class="filter-section-content" id="filter-tags-content" hidden>
-                <label class="filter-search">
+                <div class="filter-search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
                     <input type="search" placeholder="Find tags..." aria-label="Find tags"
                            data-filter-search="tags" autocomplete="off">
-                </label>
+                    <button type="button" data-clear-search="tags" aria-label="Clear tag search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
+                </div>
                 <div class="filter-selected-header" data-filter-selected-header="tags" hidden>
                     <span>Selected tags</span>
                     <button type="button" aria-label="Clear selected tags" data-filter-clear="tags">Clear selection</button>

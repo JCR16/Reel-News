@@ -61,6 +61,7 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
     topicsInput.focus = () => { searchFocusCount += 1; };
     const tagsInput = createElement();
     tagsInput.value = "";
+    const clearSearch = { topics: createElement(), tags: createElement() };
 
     const choice = createElement();
     choice.dataset = { filterId: "7", filterName: "Technology" };
@@ -158,6 +159,8 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
         if (selector === '[data-filter-selected="tags"]') return selectedPills.tags;
         if (selector === '[data-filter-search="topics"]') return topicsInput;
         if (selector === '[data-filter-search="tags"]') return tagsInput;
+        if (selector === '[data-clear-search="topics"]') return clearSearch.topics;
+        if (selector === '[data-clear-search="tags"]') return clearSearch.tags;
         if (selector === '[data-filter-section="topics"] [data-filter-summary]') return summaries.topics;
         if (selector === '[data-filter-section="tags"] [data-filter-summary]') return summaries.tags;
         return createElement();
@@ -198,6 +201,7 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
     });
     return {
         toggle, popup, activeCount, topicsInput, choice, contents, sectionToggles,
+        tagsInput, clearSearch, options,
         summaries, selectedPills, selectedHeaders, clearButtons, tagChoice, doneCount, documentListeners,
         resetButton, dateOptionGroups, dateInputs, dateCustomRanges, dateErrors, dateSummaries,
         storage, dispatchedEvents, location,
@@ -267,6 +271,31 @@ test("removing a selected pill updates its counts without triggering outside dis
     assert.equal(state.summaries.topics.textContent, "All");
     assert.equal(state.activeCount.hidden, true);
     assert.equal(state.doneCount.textContent, "");
+});
+
+test("clearing topic and tag searches restores options without changing filters", () => {
+    const state = setup();
+    state.choice.dispatch("click");
+    state.tagChoice.dispatch("click");
+    const eventCount = state.dispatchedEvents.length;
+    for (const kind of ["topics", "tags"]) {
+        const input = state[kind + "Input"];
+        const option = kind === "topics" ? state.choice : state.tagChoice;
+        const noMatches = state.options[kind].children.at(-1);
+        input.value = "missing";
+        input.dispatch("input");
+        assert.equal(option.hidden, true);
+        assert.equal(noMatches.hidden, false);
+        state.clearSearch[kind].dispatch("click");
+        assert.equal(input.value, "");
+        assert.equal(option.hidden, false);
+        assert.equal(noMatches.hidden, true);
+        assert.equal(state.choice.getAttribute("aria-checked"), "true");
+        assert.equal(state.tagChoice.getAttribute("aria-checked"), "true");
+        assert.equal(state.dispatchedEvents.length, eventCount);
+    }
+    assert.equal(state.getSearchFocusCount(), 1);
+    assert.equal(state.tagsInput.focused, true);
 });
 
 test("category clear only removes that category and preserves its search and open section", () => {
