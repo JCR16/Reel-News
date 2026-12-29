@@ -11,24 +11,27 @@ html.saved-stories-document:has(
 )::before {
   position: fixed;
   inset: 0;
-  z-index: 100;
-  pointer-events: none;
+  z-index: 101;
+  /* Let the existing document click handlers dismiss without hitting page controls. */
+  pointer-events: auto;
+  cursor: pointer;
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   content: "";
 }
 
-html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .saved-stories {
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open]) .saved-stories {
   z-index: auto;
 }
 
-html.saved-stories-document:has(.saved-scope[open]) .saved-scope,
-html.saved-stories-document:has(.saved-sort[open]) .saved-sort {
-  z-index: 101;
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open])
+  :is(.saved-scope, .saved-sort):not([open]) {
+  z-index: 102;
 }
 
-html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigation-pill {
-  z-index: 101;
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open])
+  :is(.saved-scope[open], .saved-sort[open], .navigation-pill) {
+  z-index: 103;
 }
 
 .filters-popup {
