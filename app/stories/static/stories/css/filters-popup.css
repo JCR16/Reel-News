@@ -4,6 +4,33 @@
   display: none !important;
 }
 
+html.saved-stories-document:has(
+  #filters-popup:not([hidden]),
+  .saved-scope[open],
+  .saved-sort[open]
+)::before {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  content: "";
+}
+
+html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .saved-stories {
+  z-index: auto;
+}
+
+html.saved-stories-document:has(.saved-scope[open]) .saved-scope,
+html.saved-stories-document:has(.saved-sort[open]) .saved-sort {
+  z-index: 101;
+}
+
+html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigation-pill {
+  z-index: 101;
+}
+
 .filters-popup {
   position: absolute;
   inset-inline-start: 50%;
