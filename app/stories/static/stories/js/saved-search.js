@@ -252,10 +252,14 @@
         showScopes([...selected]);
         refreshResults();
     }));
+    function closePicker() {
+        picker.open = false;
+        picker.querySelector("summary").focus();
+    }
+    picker.querySelector(".scope-done").addEventListener("click", closePicker);
     picker.addEventListener("keydown", event => {
         if (event.key === "Escape") {
-            picker.open = false;
-            picker.querySelector("summary").focus();
+            closePicker();
         } else if (["ArrowDown", "ArrowUp"].includes(event.key)) {
             event.preventDefault();
             picker.open = true;

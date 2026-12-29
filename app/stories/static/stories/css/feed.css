@@ -301,7 +301,7 @@ html.saved-stories-document {
   font: 13px/1.4 Inter, system-ui, sans-serif;
 }
 .scope-options > div { padding: 8px; }
-.scope-options button {
+.scope-options [data-scope] {
   position: relative;
   display: grid;
   justify-items: start;
@@ -314,6 +314,21 @@ html.saved-stories-document {
   color: #e7e9ec;
   border-radius: 8px;
 }
+.scope-options > .scope-footer {
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid #39475b;
+}
+.scope-options .scope-done {
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #305572;
+  color: #f4f7fb;
+  font: 700 13px/1.4 Inter, system-ui, sans-serif;
+}
+.scope-options .scope-done:hover { background: #3a6685; }
 .scope-options small { color: #b5c6d9; }
 .scope-options button + button { margin-top: 4px; }
 .scope-options button[aria-checked="false"]:hover { background: #29384b; }

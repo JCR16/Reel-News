@@ -64,6 +64,10 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
   border-block-end: 1px solid #39475b;
 }
 
+.filters-popup-heading {
+  padding-inline-start: 4px;
+}
+
 .filters-popup-heading h2 {
   margin: 0;
   font: 700 16px/1.4 Inter, system-ui, sans-serif;
@@ -86,8 +90,13 @@ html.saved-stories-document:has(.saved-scope[open], .saved-sort[open]) .navigati
 }
 
 .filters-popup .filters-close {
-  width: 30px;
-  padding: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  /* Optically center the multiplication sign 1px above its line-box center. */
+  padding: 0 0 2px;
   color: #e7e9ec;
   font-size: 21px;
   line-height: 1;
