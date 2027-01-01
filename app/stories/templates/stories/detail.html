@@ -22,14 +22,20 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     {% endif %}
 
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
-    <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}?v=source-metadata-v3">
+    <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}?v=detail-collections-v1">
 
     <!-- Bookmark interaction JavaScript -->
-    <script src="{% static 'stories/js/bookmarks.js' %}" defer></script>
+    <script src="{% static 'stories/js/bookmarks.js' %}?v=detail-collections-v1" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}" defer></script>
     <script src="{% static 'stories/js/source-groups.js' %}" defer></script>
 
     {% include "stories/_navigation_assets.html" %}
+    {% if can_bookmark %}
+        <link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=filter-tab-hover-v1">
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=detail-collections-v1">
+        <script src="{% static 'stories/js/collection-picker.js' %}?v=collection-previews-v1" defer></script>
+        <script src="{% static 'stories/js/collection-actions.js' %}?v=detail-collections-v1" defer></script>
+    {% endif %}
 </head>
 <body class="detail-page">
 
@@ -40,7 +46,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         </div>
     {% endif %}
 
-    <main class="story-detail story-detail-page">
+    <main class="story-detail story-detail-page"{% if can_bookmark %} data-story-collection-actions data-url="{% url 'collections' %}"{% endif %}>
 
         <!-- Story detail navigation -->
         <nav class="detail-navigation" aria-label="Story navigation">
@@ -193,6 +199,11 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
                 <div class="story-actions">
                     {% if can_bookmark %}
                         {% include "stories/_bookmark_button.html" with story_id=story.storyid bookmarked=bookmarked only %}
+                        <button type="button" class="story-collections-button" data-collection-story="{{ story.storyid }}"
+                                aria-haspopup="dialog" aria-controls="story-collections" aria-label="Add to collections"
+                                title="Add to collections">
+                            {% include "stories/_folder_plus.html" with size=18 only %}
+                        </button>
                     {% endif %}
                     {% include "stories/_share_button.html" with share_url=share_url only %}
                     <a class="history-button" href="{% url 'story_history' story.storyid %}">
@@ -348,5 +359,9 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
 
     </main>
     {% include "stories/_navigation.html" %}
+    {% if can_bookmark %}
+        {% include "stories/_collection_dialog.html" %}
+        {% include "stories/_collection_picker.html" %}
+    {% endif %}
 </body>
 </html>

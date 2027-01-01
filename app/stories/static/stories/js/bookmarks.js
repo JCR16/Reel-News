@@ -119,7 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     "aria-pressed",
                     String(data.bookmarked)
                 );
-                if (isSavedPage && !data.bookmarked) {
+                if (!data.bookmarked) {
                     document.dispatchEvent(new CustomEvent("saved-bookmarks-changed", {
                         detail: { storyId: Number(button.dataset.storyId) },
                     }));

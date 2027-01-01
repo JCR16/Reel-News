@@ -476,6 +476,7 @@ def story_detail(request, story_id, revision_num=None):
         "latest_version_num": latest_version_num,
         "can_bookmark": can_bookmark,
         "bookmarked": bookmarked,
+        **(_collection_settings() if can_bookmark else {}),
     })
 
 

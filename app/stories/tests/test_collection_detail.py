@@ -87,3 +87,32 @@ class CollectionDetailTests(PublicStoryTestCase):
         self.assertTrue(Bookmark.objects.filter(userid=self.reader, storyid=first).exists())
         unbookmark_story(self.reader, second.pk)
         self.assertContains(self.client.get(self.url), "No stories in this collection yet")
+
+    def test_story_detail_uses_shared_collection_picker_for_authenticated_user(self):
+        story = self.add("First")
+        response = self.client.get(reverse("story_detail", args=[story.pk]))
+        self.assertContains(response, f'data-collection-story="{story.pk}"')
+        self.assertContains(response, 'data-story-collection-actions')
+        self.assertContains(response, 'aria-controls="story-collections"')
+        self.assertContains(response, 'id="story-collections"', count=1)
+        self.assertContains(response, 'id="collection-dialog"', count=1)
+        self.assertContains(response, "stories/js/collection-picker.js")
+        self.assertContains(response, "stories/js/collection-actions.js")
+        self.assertContains(response, 'data-story-limit="')
+        self.assertContains(response, 'class="bookmark-button"')
+
+        # A historical revision still targets the original story, not the revision.
+        self.revisions.filter(storyid_id=story.pk, revisionnum=2).update(status="Published")
+        self.stories.filter(pk=story.pk).update(publishedrevisionnum=2)
+        historical = self.client.get(reverse("story_revision", args=[story.pk, 1]))
+        self.assertContains(historical, f'data-collection-story="{story.pk}"')
+        self.assertContains(historical, 'id="story-collections"', count=1)
+
+    def test_story_detail_does_not_expose_collection_controls_to_guest(self):
+        story = self.add("First")
+        self.auth.return_value = AnonymousUser()
+        response = self.client.get(reverse("story_detail", args=[story.pk]))
+        self.assertNotContains(response, 'data-collection-story=')
+        self.assertNotContains(response, 'id="story-collections"')
+        self.assertNotContains(response, "stories/js/collection-actions.js")
+        self.assertContains(response, 'class="share-button"')

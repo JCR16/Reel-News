@@ -832,7 +832,7 @@ body.detail-page {
   background-color: #0d2238;
 }
 
-.story-actions :is(.bookmark-button, .share-button) {
+.story-actions :is(.bookmark-button, .story-collections-button, .share-button) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -844,11 +844,20 @@ body.detail-page {
   color: inherit;
 }
 
-.story-actions .share-button {
+.story-actions :is(.share-button, .story-collections-button) {
   cursor: pointer;
 }
 
-.story-actions :is(.bookmark-button, .share-button):hover {
+.story-actions .story-collections-button.has-collections {
+  color: var(--bookmark-saved-color, #60a5fa);
+}
+
+.story-actions .story-collections-button:focus-visible {
+  outline: 2px solid #75b6ff;
+  outline-offset: 2px;
+}
+
+.story-actions :is(.bookmark-button, .story-collections-button, .share-button):hover {
   background: #1c3146;
 }
 

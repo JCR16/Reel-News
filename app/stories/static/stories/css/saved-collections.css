@@ -233,7 +233,8 @@
 dialog.collection-modal [hidden] { display: none; }
 #collection-menu [data-action="delete"] { color: #ffb4a2; }
 
-html.saved-stories-document:has(dialog.collection-modal[open]) { overflow-y: hidden; }
+html.saved-stories-document:has(dialog.collection-modal[open]),
+html:has(body.detail-page dialog.collection-modal[open]) { overflow-y: hidden; }
 dialog.collection-modal {
   width: min(660px, 100% - 24px);
   max-height: calc(100dvh - 32px);
@@ -468,6 +469,46 @@ dialog.collection-modal[data-action="delete"] button[type="submit"] { background
 
 .membership-story svg { color: #91caff; }
 .membership-story strong { overflow-wrap: anywhere; }
+
+/* The membership picker also appears on Story Details, without the feed stylesheet. */
+.collection-modal .collection-search {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  color: #b5c6d9;
+  border: 1px solid #43566b;
+  border-radius: 12px;
+  background: #20394f;
+}
+
+.collection-modal .collection-search input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  color: #f4f7fb;
+  font: 14px Inter, system-ui, sans-serif;
+}
+
+.collection-modal .collection-search input::placeholder { color: #b5c6d9; }
+.collection-modal .collection-search input::-webkit-search-cancel-button { display: none; }
+.collection-modal .collection-search button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 22px;
+}
+.collection-modal .collection-search button:hover { color: white; }
+.collection-modal .collection-search:focus-within { outline: 2px solid #75b6ff; }
+
+@media (max-width: 520px), (pointer: coarse) {
+  .collection-modal .collection-search input[type="search"] { font-size: 16px; }
+}
 
 #story-collections .collection-search input {
   border: 0;

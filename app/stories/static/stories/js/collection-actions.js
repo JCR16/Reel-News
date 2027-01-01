@@ -1,14 +1,18 @@
 // Shared collection menu, management dialogs and saved story membership actions.
-function setupCollectionActions(panel, { renderCollections, focusAfterSave }) {
-    const page = panel.closest(".saved-stories");
+function setupCollectionActions(panel, {
+    renderCollections = () => {}, focusAfterSave = () => {}, membershipOnly = false,
+} = {}) {
+    // Story Details uses the same dialogs without an overview grid or management menu trigger.
+    const page = membershipOnly ? panel : panel.closest(".saved-stories");
     const detail = panel.hasAttribute("data-collection-id");
-    const grid = panel.querySelector(".collection-grid, .saved-results");
+    const grid = panel.querySelector(membershipOnly ? ".story-actions" : ".collection-grid, .saved-results");
     const total = page.querySelector("#collections-tab .filters-popup-tab-count");
     const state = panel.querySelector(".collection-state");
-    const retry = state.querySelector("button");
+    const retry = state?.querySelector("button");
     let items;
 
     function message(text, canRetry = false) {
+        if (!state) return;
         state.hidden = !text;
         state.querySelector("p").textContent = text;
         retry.hidden = !canRetry;
@@ -271,7 +275,8 @@ function setupCollectionActions(panel, { renderCollections, focusAfterSave }) {
     page.addEventListener("click", event => {
         const button = event.target.closest("[data-collection-story]");
         if (!button) return;
-        const headline = button.closest(".saved-stories-card").querySelector("h2").textContent;
+        const heading = membershipOnly ? page.querySelector("h1") : button.closest(".saved-stories-card").querySelector("h2");
+        const headline = heading.textContent.trim();
         membershipPicker.open(Number(button.dataset.collectionStory), headline);
     });
     document.addEventListener("saved-results", updateIndicators);
@@ -301,7 +306,13 @@ function setupCollectionActions(panel, { renderCollections, focusAfterSave }) {
     window.addEventListener("pageshow", event => {
         if (event.persisted) load();
     });
-    retry.addEventListener("click", load);
+    retry?.addEventListener("click", load);
     load();
     return { closeMenu, message };
+}
+
+// Public story detail pages host only a single story's collection action.
+const storyCollectionActions = document.querySelector("[data-story-collection-actions]");
+if (storyCollectionActions) {
+    setupCollectionActions(storyCollectionActions, { membershipOnly: true });
 }

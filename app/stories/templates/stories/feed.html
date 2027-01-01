@@ -31,9 +31,9 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-headline-v1">
     {% if saved_only %}
-        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=collection-browse-v1">
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=detail-collections-v1">
         <script src="{% static 'stories/js/collection-picker.js' %}?v=collection-previews-v1" defer></script>
-        <script src="{% static 'stories/js/collection-actions.js' %}?v=collection-browse-v1" defer></script>
+        <script src="{% static 'stories/js/collection-actions.js' %}?v=detail-collections-v1" defer></script>
         {% if collection %}
         <script src="{% static 'stories/js/collection-detail.js' %}?v=collection-browse-v1" defer></script>
         {% else %}
@@ -42,7 +42,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
         <script src="{% static 'stories/js/saved-group-visibility.js' %}?v=saved-preferences-v1" defer></script>
     {% endif %}
     <!-- Bookmark interaction JavaScript -->
-    <script src="{% static 'stories/js/bookmarks.js' %}?v=collection-detail-v1" defer></script>
+    <script src="{% static 'stories/js/bookmarks.js' %}?v=detail-collections-v1" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}?v=snap-actions" defer></script>
     <!-- Summary expansion JavaScript -->
     <script src="{% static 'stories/js/summary-toggle.js' %}?v=summary-continuation-highlight" defer></script>
