@@ -151,6 +151,12 @@ html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open]
   color: #f4f7fb;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .filters-popup .filters-popup-tab[aria-selected="false"]:hover {
+    background: #233749;
+  }
+}
+
 .filters-popup-tab svg {
   width: 15px;
   height: 15px;
