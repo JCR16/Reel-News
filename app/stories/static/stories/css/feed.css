@@ -12,6 +12,7 @@
 html.saved-stories-document {
   height: auto;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #8495a9 transparent;
   scroll-padding-bottom: var(--navigation-clearance);
