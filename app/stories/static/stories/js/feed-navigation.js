@@ -69,13 +69,17 @@ if (feed) {
     }
 
     function lockStoryActions() {
-        // The fieldset lock is independent of each bookmark's request state.
-        if (!storyActions.disabled) {
-            storyActions.disabled = true;
-            feedbackTimer = window.setTimeout(() => {
-                actionStatus.textContent = "Bookmark and share will be available when the story settles.";
-            }, 2000);
-        }
+        // Native fieldset locking remains independent of bookmark requests.
+        // Scrolling itself should never announce a warning.
+        storyActions.disabled = true;
+    }
+
+    function showBlockedAction() {
+        window.clearTimeout(feedbackTimer);
+        actionStatus.textContent = "Wait for the story to settle.";
+        feedbackTimer = window.setTimeout(() => {
+            actionStatus.textContent = "";
+        }, 1500);
     }
 
     function settleStoryActions(event) {
@@ -111,6 +115,7 @@ if (feed) {
         if (storyActions.disabled || !isSnapped(displayedCard)) {
             event.preventDefault();
             event.stopPropagation();
+            showBlockedAction();
         }
     }, true);
 
