@@ -10,9 +10,9 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Story History | Reel News</title>
-    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=story-context-pill-v1">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}?v=topic-pill-contrast">
-    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}?v=history-background">
+    <link rel="stylesheet" href="{% static 'stories/css/history.css' %}?v=story-context-pill-v1">
     {% include "stories/_navigation_assets.html" %}
 </head>
 <body class="detail-page">
@@ -21,7 +21,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
             <a class="back-link" href="{% url 'story_detail' story.storyid %}">&larr; Back to Story</a>
             <h1>Story History</h1>
             <p class="history-description">Explore how this story has evolved since its original publication.</p>
-            <p class="history-headline">{{ published_revision.headline }}</p>
+            {% include "stories/_story_context_pill.html" with headline=published_revision.headline only %}
         </header>
 
         <section aria-labelledby="published-versions">

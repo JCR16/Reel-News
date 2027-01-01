@@ -1,0 +1,4 @@
+<div class="story-context-pill">
+    {% include "stories/_collection_story_icon.html" %}
+    <strong{% if headline_id %} id="{{ headline_id }}"{% endif %}>{{ headline|default:"" }}</strong>
+</div>

@@ -457,19 +457,6 @@ dialog.collection-modal[data-action="delete"] button[type="submit"] { background
   padding-bottom: 14px;
 }
 
-.membership-story {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #1e3044;
-  font-size: 13px;
-}
-
-.membership-story svg { color: #91caff; }
-.membership-story strong { overflow-wrap: anywhere; }
-
 /* The membership picker also appears on Story Details, without the feed stylesheet. */
 .collection-modal .collection-search {
   display: flex;

@@ -39,7 +39,10 @@ html.history-page,
 .story-history h1 {
   margin: 18px 0 14px;
   color: inherit;
-  font-size: 24px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
 }
 
 .history-header {
@@ -51,12 +54,6 @@ html.history-page,
   margin: 0 0 16px;
   color: #c8d4e1;
   font-size: 14px;
-}
-
-.history-headline {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
 }
 
 .history-section-heading,

@@ -21,7 +21,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
         {% share_preview request share_url revision story.imageurl %}
     {% endif %}
 
-    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=story-context-pill-v1">
     <link rel="stylesheet" href="{% static 'stories/css/detail.css' %}?v=detail-collections-v1">
 
     <!-- Bookmark interaction JavaScript -->
@@ -32,7 +32,7 @@ Unverified provenance: inline SVG artwork. See the comments at the icons.
     {% include "stories/_navigation_assets.html" %}
     {% if can_bookmark %}
         <link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=filter-tab-hover-v1">
-        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=detail-collections-v1">
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=story-context-pill-v1">
         <script src="{% static 'stories/js/collection-picker.js' %}?v=collection-previews-v1" defer></script>
         <script src="{% static 'stories/js/collection-actions.js' %}?v=detail-collections-v1" defer></script>
     {% endif %}

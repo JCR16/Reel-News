@@ -10,10 +10,7 @@
             </div>
             <button type="button" data-dismiss aria-label="Close">&times;</button>
         </header>
-        <div class="membership-story">
-            {% include "stories/_collection_story_icon.html" %}
-            <strong id="membership-story"></strong>
-        </div>
+        {% include "stories/_story_context_pill.html" with headline_id="membership-story" only %}
         {% include "stories/_collection_search.html" with label="Search your collections" only %}
         <div class="membership-list" role="group" aria-label="Collections"></div>
         <template>

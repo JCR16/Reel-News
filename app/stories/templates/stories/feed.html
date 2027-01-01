@@ -27,11 +27,11 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% endif %}
 
     <!-- Reel News CSS -->
-    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
+    <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=story-context-pill-v1">
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-headline-v1">
     {% if saved_only %}
-        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=detail-collections-v1">
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=story-context-pill-v1">
         <script src="{% static 'stories/js/collection-picker.js' %}?v=collection-previews-v1" defer></script>
         <script src="{% static 'stories/js/collection-actions.js' %}?v=detail-collections-v1" defer></script>
         {% if collection %}
