@@ -357,6 +357,69 @@ body.detail-page {
   margin-top: 0;
 }
 
+/* A full-width divider separates the date from the labels and copy action. */
+.source-footer:has(.source-date) {
+  position: relative;
+  padding-top: 9px;
+  padding-right: 0;
+}
+
+.source-footer:has(.source-date)::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  border-top: 1px solid #3b4657;
+  content: "";
+  pointer-events: none;
+}
+
+.source-list .source-card:has(.source-date) {
+  gap: 3px;
+}
+
+.source-card:has(.source-date) .source-title {
+  line-clamp: 3;
+  -webkit-line-clamp: 3;
+  line-height: 1.32;
+}
+
+.source-card:has(.source-date) .source-badges {
+  padding-right: var(--copy-space);
+}
+
+/* Keep a copy-action row above the date even if no badges are present. */
+.source-card:has(.source-date):not(:has(.source-badges)) .source-title {
+  margin-bottom: 26px;
+}
+
+.source-list > li:has(.source-date) .source-copy {
+  bottom: 34px;
+  height: 30px;
+  padding-top: 0;
+}
+
+.source-list > li:has(.source-date) .source-copy-status {
+  bottom: 42px;
+}
+
+/* With badges but no date, use the same footer space as the copy action. */
+.source-badges:has(+ .source-footer:not(:has(.source-date))) {
+  padding-right: var(--copy-space);
+}
+
+.source-badges + .source-footer:not(:has(.source-date)) {
+  display: none;
+}
+
+/* A headline-only card can use the available space without a blank metadata row. */
+.source-card:not(:has(.source-badges, .source-date)) .source-title {
+  margin-block: auto;
+}
+
+.source-card:not(:has(.source-badges, .source-date)) .source-footer {
+  margin-top: 0;
+}
+
 .source-card-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -428,7 +491,7 @@ body.detail-page {
 
 .source-footer {
   margin-top: auto;
-  margin-right: var(--copy-space);
+  padding-right: var(--copy-space);
   font-size: 11px;
   min-height: 1.2em;
   white-space: nowrap;
