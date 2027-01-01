@@ -16,6 +16,11 @@
                         {% endif %}
                     </div>
                     {% include "stories/_bookmark_button.html" with story_id=story.id bookmarked=story.bookmarked only %}
+                    <button type="button" class="story-collections-button" data-collection-story="{{ story.id }}"
+                            aria-haspopup="dialog" aria-controls="story-collections" aria-label="Add to collections"
+                            title="Add to collections">
+                        {% include "stories/_folder_plus.html" with size=18 only %}
+                    </button>
                     {% include "stories/_share_button.html" with share_url=story_url only %}
                 </div>
             </article>

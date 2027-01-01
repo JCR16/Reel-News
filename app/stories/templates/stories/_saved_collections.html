@@ -1,17 +1,7 @@
 <div id="collections-panel" role="tabpanel" aria-labelledby="collections-tab"
      data-url="{% url 'collections' %}" hidden>
     <div class="saved-tools collection-tools">
-        <div class="saved-search collection-search" role="search">
-            <button type="button" aria-label="Focus collection search">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-                </svg>
-            </button>
-            <input type="search" aria-label="Search collections" placeholder="Search collections…"
-                   autocomplete="off" enterkeyhint="search">
-            <button type="button" aria-label="Clear collection search">&times;</button>
-        </div>
+        {% include "stories/_collection_search.html" with label="Search collections" only %}
         <details class="saved-picker saved-sort collection-sort">
             <summary>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -56,10 +46,7 @@
                 </svg>
             </div>
             <header>
-                <svg class="collection-folder" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M2 8V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
-                </svg>
+                {% include "stories/_collection_folder.html" %}
                 <div class="collection-identity">
                     <h2></h2>
                     <span></span>

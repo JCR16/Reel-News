@@ -92,6 +92,15 @@ def get_collections(user):
     ).order_by("-updatedat", "collectionid")
 
 
+def get_collection_story_ids(user):
+    """Index this owner's membership IDs without loading story content."""
+    memberships = CollectionBookmark.objects.using(_database(user)).filter(userid=user.pk)
+    by_collection = {}
+    for collection_id, story_id in memberships.values_list("collectionid", "storyid"):
+        by_collection.setdefault(collection_id, []).append(story_id)
+    return by_collection
+
+
 def get_collection(user, collection_id):
     """Return one owned collection with the same count as the list view."""
     return _lookup(get_collections(user), collection_id)

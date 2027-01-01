@@ -1,0 +1,43 @@
+<dialog id="story-collections" class="collection-modal" aria-labelledby="membership-title" aria-describedby="membership-story"
+        data-story-limit="{{ collection_story_limit }}" data-url="{% url 'collections' %}">
+    <form class="saved-filter-set-form" method="post">
+        {% csrf_token %}
+        <header>
+            <div class="collection-dialog-icon">{% include "stories/_folder_plus.html" with size=24 only %}</div>
+            <div>
+                <h2 id="membership-title">Add to collections</h2>
+                <p class="collection-subtitle">Organize this story in your personal library.</p>
+            </div>
+            <button type="button" data-dismiss aria-label="Close">&times;</button>
+        </header>
+        <div class="membership-story">
+            {% include "stories/_collection_story_icon.html" %}
+            <strong id="membership-story"></strong>
+        </div>
+        {% include "stories/_collection_search.html" with label="Search your collections" only %}
+        <div class="membership-list" role="group" aria-label="Collections"></div>
+        <template>
+            <label class="membership-row">
+                {% include "stories/_collection_folder.html" %}
+                <span class="membership-details"><strong></strong><small></small></span>
+                <input type="checkbox">
+            </label>
+        </template>
+        <p class="membership-status" role="status" hidden></p>
+        <button type="button" class="membership-new" aria-haspopup="dialog">
+            {% include "stories/_folder_plus.html" with size=17 only %} New collection
+        </button>
+        <p class="saved-filter-set-form-error" role="alert" hidden></p>
+        <button type="button" class="membership-retry" hidden>Try again</button>
+        <footer>
+            <span aria-live="polite"></span>
+            <div class="saved-filter-set-form-actions">
+                <button type="button" data-dismiss>Cancel</button>
+                <button type="submit" disabled>
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>
+                    Save changes
+                </button>
+            </div>
+        </footer>
+    </form>
+</dialog>

@@ -54,6 +54,22 @@ class CollectionEndpointTests(CollectionTestCase):
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.client.get(detail).status_code, 404)
 
+    def test_membership_summary_is_opt_in_and_owner_scoped(self):
+        empty = collection_manager.create_collection(self.user, "Empty")
+        private = collection_manager.create_collection(self.other, "Private")
+        collection_manager.add_story_to_collection(self.user, self.cid, self.story.pk)
+        collection_manager.add_story_to_collection(self.other, private.pk, self.archive.pk)
+        self.assertNotIn("story_ids", self.client.get(self.root).json()["collections"][0])
+        query = {"include": "memberships", "userID": self.other.pk}
+        items = self.client.get(self.root, query).json()["collections"]
+        self.assertEqual({item["id"]: item["story_ids"] for item in items},
+                         {self.cid: [self.story.pk], empty.pk: []})
+        self.assertTrue(all(item["story_count"] == len(item["story_ids"]) for item in items))
+        self.client.delete(self.member)
+        items = self.client.get(self.root, query).json()["collections"]
+        self.assertTrue(all(not item["story_ids"] for item in items))
+        self.assertTrue(Bookmark.objects.filter(userid=self.user, storyid=self.story).exists())
+
     def test_memberships_bookmark_automatically_and_never_unsave_on_removal(self):
         for field, story in (("storyID", self.story), ("story_id", self.archive)):
             response = self.client.post(self.stories, {field: story.pk}, content_type="application/json")

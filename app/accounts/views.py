@@ -287,6 +287,11 @@ def _collection_payload(request, allowed):
 def collections(request):
     if request.method == "GET":
         items = [_collection_data(item) for item in collection_manager.get_collections(request.user)]
+        if request.GET.get("include") == "memberships":
+            story_ids = collection_manager.get_collection_story_ids(request.user)
+            for item in items:
+                item["story_ids"] = story_ids.get(item["id"], [])
+                item["story_count"] = len(item["story_ids"])
         return JsonResponse({"count": len(items), "collections": items})
 
     payload, error = _collection_payload(request, {"name", "description"})

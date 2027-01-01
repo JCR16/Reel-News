@@ -170,6 +170,7 @@ def feed(request):
             else ""
         )
         context["collection_limit"] = settings.COLLECTION_LIMIT
+        context["collection_story_limit"] = settings.COLLECTION_STORY_LIMIT
         context["collection_field_limits"] = COLLECTION_FIELD_LIMITS
         context["saved_filter_set_limit"] = getattr(
             settings, "SAVED_FILTER_SET_LIMIT", 25,

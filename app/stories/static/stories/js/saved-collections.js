@@ -91,6 +91,7 @@
     function render() {
         if (!items) return;
         closeMenu();
+        updateIndicators();
         total.textContent = items.length;
         const query = search.value.trim().toLocaleLowerCase();
         const matches = items.filter(item => item.name.toLocaleLowerCase().includes(query)
@@ -220,7 +221,9 @@
     const progress = capacity.querySelector("progress");
     progress.max = Math.max(1, limit);
 
-    function openDialog(action, item = null) {
+    let afterCreate;
+    function openDialog(action, item = null, created = null) {
+        afterCreate = created;
         closeMenu(true);
         selected = item;
         const deleting = action === "delete";
@@ -235,7 +238,18 @@
         }
         fields.hidden = deleting;
         deletion.hidden = !deleting;
-        deletion.querySelector("strong").textContent = deleting ? item.name : "";
+        if (deleting) {
+            const count = item.story_count;
+            const singular = count === 1;
+            deletion.querySelector("strong").textContent = item.name;
+            deletion.querySelector(".collection-delete-count span").textContent =
+                count === 0 ? "This collection is empty." :
+                    `This collection contains ${count} ${singular ? "story" : "stories"}.`;
+            const note = deletion.querySelector(".collection-bookmark-note");
+            note.hidden = count === 0;
+            note.querySelector("strong").textContent = singular ? "Your saved story is safe" : "Your saved stories are safe";
+            note.querySelector("span").textContent = singular ? "This story" : `All ${count} stories`;
+        }
         capacity.hidden = action !== "create";
         const describedBy = ["collection-subtitle"];
         if (deleting) describedBy.push(deletion.id);
@@ -263,19 +277,7 @@
     for (const button of menuButtons) {
         button.addEventListener("click", () => openDialog(button.dataset.action, selected));
     }
-    // Native dialog backdrops target the dialog itself, just like its scrollbar.
-    const clickedBackdrop = window.trackBackdrop((target, event) => {
-        if (target !== dialog) return false;
-        const rect = dialog.getBoundingClientRect();
-        return event.clientX < rect.left || event.clientX >= rect.right ||
-            event.clientY < rect.top || event.clientY >= rect.bottom;
-    }, dialog);
-    dialog.addEventListener("click", event => {
-        if (!busy && (event.target.closest("[data-dismiss]") || (event.target === dialog && clickedBackdrop()))) dialog.close();
-    });
-    dialog.addEventListener("cancel", event => {
-        if (busy) event.preventDefault();
-    });
+    bindCollectionDismissal(dialog, () => busy);
 
     function setBusy(value) {
         busy = value;
@@ -330,11 +332,19 @@
                 }
                 return;
             }
-            if (deleting) items = items.filter(item => item.id !== selected.id);
-            else if (selected) items = items.map(item => item.id === selected.id ? data.collection : item);
-            else items.push(data.collection);
+            if (deleting) {
+                items = items.filter(item => item.id !== selected.id);
+            } else {
+                data.collection.story_ids = selected?.story_ids ?? [];
+                if (selected) items = items.map(item => item.id === selected.id ? data.collection : item);
+                else items = [...items, data.collection];
+            }
             dialog.close();
             render();
+            if (afterCreate) {
+                afterCreate(data.collection);
+                return;
+            }
             const trigger = deleting ? null : grid.querySelector(`[data-collection-id="${data.collection.id}"]`);
             const fallback = items.length ? newCollection : empty.querySelector("button");
             (trigger || fallback).focus({ preventScroll: true });
@@ -345,17 +355,42 @@
         }
     });
 
+    function updateIndicators() {
+        const stories = new Set(items?.flatMap(item => item.story_ids));
+        page.querySelectorAll("[data-collection-story]").forEach(button => {
+            const included = stories.has(Number(button.dataset.collectionStory));
+            button.classList.toggle("has-collections", included);
+            button.setAttribute("aria-label", included ? "Edit collections for this story" : "Add to collections");
+            button.title = button.getAttribute("aria-label");
+        });
+    }
+
+    const membershipPicker = createCollectionPicker(document.getElementById("story-collections"), {
+        create: callback => openDialog("create", null, callback),
+        onUpdate(collections) {
+            items = collections;
+            render();
+        },
+    });
+    page.addEventListener("click", event => {
+        const button = event.target.closest("[data-collection-story]");
+        if (!button) return;
+        const headline = button.closest(".saved-stories-card").querySelector("h2").textContent;
+        membershipPicker.open(Number(button.dataset.collectionStory), headline);
+    });
+    document.addEventListener("saved-results", updateIndicators);
+
     async function load() {
         message("Loading collections…");
         grid.setAttribute("aria-busy", "true");
+        const previous = items;
         try {
-            const response = await fetch(panel.dataset.url, { headers: { Accept: "application/json" } });
-            if (!response.ok) throw new Error();
-            const data = await response.json();
-            if (!Array.isArray(data.collections)) throw new Error();
-            items = data.collections;
+            const collections = await storyCollections(panel.dataset.url);
+            if (items !== previous) return;
+            items = collections;
             render();
         } catch {
+            if (items !== previous) return;
             total.textContent = "—";
             message("Couldn’t load your collections.", true);
         } finally {

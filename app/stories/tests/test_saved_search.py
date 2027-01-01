@@ -91,6 +91,15 @@ class SavedSearchTests(PublicStoryTestCase):
         self.assertContains(response, 'data-url="/accounts/collections/" hidden')
         self.assertContains(response, 'aria-label="Search collections"')
 
+    @override_settings(COLLECTION_STORY_LIMIT=12)
+    def test_membership_popup_and_saved_card_actions(self):
+        response = self.search("")
+        self.assertContains(response, 'id="story-collections"', count=1)
+        self.assertContains(response, 'data-story-limit="12"')
+        self.assertContains(response, 'aria-controls="story-collections"', count=2)
+        self.assertContains(response, 'data-collection-story=', count=2)
+        self.assertContains(self.search("Ocean"), 'data-collection-story=', count=1)
+
     @override_settings(COLLECTION_LIMIT=7)
     def test_collection_management_uses_configured_limit_and_csrf_form(self):
         response = self.search("")

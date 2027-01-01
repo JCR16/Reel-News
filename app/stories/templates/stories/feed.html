@@ -29,10 +29,11 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=active-filters-v1">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=story-collections-v3">
     {% if saved_only %}
-        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=collection-cards-v6">
-        <script src="{% static 'stories/js/saved-collections.js' %}?v=collection-management-v5" defer></script>
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=story-collections-v2">
+        <script src="{% static 'stories/js/collection-picker.js' %}?v=story-collections-v3" defer></script>
+        <script src="{% static 'stories/js/saved-collections.js' %}?v=story-collections-v2" defer></script>
         <script src="{% static 'stories/js/saved-group-visibility.js' %}?v=saved-preferences-v1" defer></script>
     {% endif %}
     <!-- Bookmark interaction JavaScript -->
@@ -48,6 +49,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
 <body{% if saved_only %} class="saved-stories-page"{% endif %}>
     {% if saved_only %}
         {% include "stories/_collection_dialog.html" %}
+        {% include "stories/_collection_picker.html" %}
         {% include "stories/_saved_stories.html" with stories=stories sorting=sorting grouping=grouping request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices date_filter_state=date_filter_state selected_date_filters=selected_date_filters story_status_state=story_status_state saved_filter_set_id=saved_filter_set_id only %}
     {% else %}
     <section id="center">

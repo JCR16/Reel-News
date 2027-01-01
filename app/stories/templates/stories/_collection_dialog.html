@@ -6,7 +6,7 @@
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path id="collection-trash" d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7"/></svg> Delete collection
     </button>
 </div>
-<dialog id="collection-dialog" aria-labelledby="collection-dialog-title" data-limit="{{ collection_limit }}">
+<dialog id="collection-dialog" class="collection-modal" aria-labelledby="collection-dialog-title" data-limit="{{ collection_limit }}">
     <form class="saved-filter-set-form" method="post" novalidate>
         {% csrf_token %}
         <header>
@@ -17,7 +17,7 @@
             </div>
             <div>
                 <h2 id="collection-dialog-title"></h2>
-                <p id="collection-subtitle"></p>
+                <p id="collection-subtitle" class="collection-subtitle"></p>
             </div>
             <button type="button" data-dismiss aria-label="Close">&times;</button>
         </header>
@@ -37,11 +37,15 @@
         </div>
         <div id="collection-delete-message" hidden>
             <p>Are you sure you want to delete <strong></strong>?</p>
+            <p class="collection-delete-count">
+                {% include "stories/_collection_story_icon.html" %}
+                <span></span>
+            </p>
             <div class="collection-bookmark-note">
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5zM9 9l2 2 4-4"/></svg>
                 <div>
-                    <strong>Your saved stories are safe</strong>
-                    <p>The stories in this collection will remain bookmarked.</p>
+                    <strong></strong>
+                    <p><span></span> will remain bookmarked.</p>
                 </div>
             </div>
         </div>
