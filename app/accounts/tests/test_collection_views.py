@@ -1,11 +1,16 @@
 import json
+from datetime import timedelta
 
 from django.conf import settings
+from django.db import connections
 from django.middleware.csrf import get_token
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from django.test import Client, RequestFactory, override_settings
 
 from accounts.models import Bookmark, Collection, CollectionBookmark
 from accounts.services import collection_manager
+from accounts.services.bookmark_manager import unbookmark_story
 from accounts.tests.test_collection_manager import CollectionTestCase
 from stories.models import Story
 
@@ -53,6 +58,63 @@ class CollectionEndpointTests(CollectionTestCase):
         self.assertCountEqual([item["name"] for item in items["collections"]], ["News", "Research"])
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.client.get(detail).status_code, 404)
+
+    def test_previews_rank_recent_usable_images_and_backfill_after_removal(self):
+        now = timezone.now()
+        order = [4, 1, 6, 3, 0, 5, 2]
+        stories = {}
+        for index in order:
+            image = {0: None, 1: "  ", 2: "https://localhost/private"}.get(
+                index, f"https://cdn.example.org/{index}.jpg",
+            )
+            story = Story.objects.create(status="Published", publishedrevisionnum=1, imageurl=image)
+            stories[index] = story
+            member = collection_manager.add_story_to_collection(self.user, self.cid, story.pk)
+            CollectionBookmark.objects.filter(pk=member.pk).update(addedat=now - timedelta(days=index))
+
+        def check(count, indices):
+            item = self.client.get(self.root).json()["collections"][0]
+            self.assertEqual(item["story_count"], count)
+            self.assertEqual(item["preview_images"], [stories[i].imageurl for i in indices])
+
+        check(7, [3, 4, 5])
+        self.client.delete(f"{self.stories}{stories[4].pk}/")
+        check(6, [3, 5, 6])
+        unbookmark_story(self.user, stories[3].pk)
+        check(5, [5, 6])
+        self.client.post(self.stories, {"storyID": stories[4].pk}, content_type="application/json")
+        check(6, [4, 5, 6])
+
+    def test_previews_are_owner_scoped_and_skip_unpublished_stories(self):
+        private = collection_manager.create_collection(self.other, "Private")
+        self.story.imageurl = "https://cdn.example.org/private.jpg"
+        self.story.save()
+        collection_manager.add_story_to_collection(self.other, private.pk, self.story.pk)
+        collection_manager.add_story_to_collection(self.user, self.cid, self.archive.pk)
+        self.assertEqual(self.client.get(self.root).json()["collections"][0]["preview_images"], [])
+        self.archive.imageurl = "https://images.unsplash.com/photo-1?fit=crop&w=2000"
+        self.archive.save()
+        data = self.client.get(self.root, {"include": "memberships"}).json()
+        self.assertEqual(data["collections"][0]["preview_images"],
+                         ["https://images.unsplash.com/photo-1?fit=crop&w=480"])
+        self.archive.publishedrevisionnum = None
+        self.archive.save()
+        item = self.client.get(self.root).json()["collections"][0]
+        self.assertEqual(item["preview_images"], [])
+        self.assertEqual(item["story_count"], 1)
+
+    def test_preview_queries_do_not_scale_with_collection_count(self):
+        self.story.imageurl = "https://cdn.example.org/story.jpg?size=large"
+        self.story.save()
+        collections = [self.collection] + [
+            collection_manager.create_collection(self.user, f"Group {i}") for i in range(49)
+        ]
+        for collection in collections:
+            collection_manager.add_story_to_collection(self.user, collection.pk, self.story.pk)
+        with CaptureQueriesContext(connections[self.user._state.db]) as queries:
+            previews = collection_manager.get_collection_previews(self.user)
+        self.assertEqual(len(queries), 1)
+        self.assertEqual(previews, {item.pk: [self.story.imageurl] for item in collections})
 
     def test_membership_summary_is_opt_in_and_owner_scoped(self):
         empty = collection_manager.create_collection(self.user, "Empty")

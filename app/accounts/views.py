@@ -11,6 +11,7 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 from .forms import SignUpForm, UsernameForm, EmailChangeForm
@@ -265,6 +266,7 @@ def _collection_endpoint(*methods):
 def _collection_data(collection):
     return {
         "id": collection.pk,
+        "detail_url": reverse("saved_collection", args=[collection.pk]),
         "name": collection.name,
         "description": collection.description,
         "created_at": collection.createdat.isoformat(),
@@ -287,6 +289,9 @@ def _collection_payload(request, allowed):
 def collections(request):
     if request.method == "GET":
         items = [_collection_data(item) for item in collection_manager.get_collections(request.user)]
+        previews = collection_manager.get_collection_previews(request.user, secure=request.is_secure()) if items else {}
+        for item in items:
+            item["preview_images"] = previews.get(item["id"], [])
         if request.GET.get("include") == "memberships":
             story_ids = collection_manager.get_collection_story_ids(request.user)
             for item in items:

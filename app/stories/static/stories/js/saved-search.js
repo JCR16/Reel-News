@@ -29,6 +29,7 @@
                 new URLSearchParams(state.query).get("filter") === "saved") {
                 url.search = state.query;
             }
+            if (fallback.searchParams.get("tab") === "collections") url.searchParams.set("tab", "collections");
             const group = read("group", link.dataset.savedReturn);
             if (typeof group === "string" && group) url.searchParams.set("group", group);
             link.href = url.href;
@@ -41,6 +42,8 @@
     const user = page?.dataset.savedUser;
     if (!user) return;
     const storyPanel = page.querySelector("#stories-panel");
+    const inCollection = Boolean(page.dataset.collectionId);
+    const browseFields = ["q", "scope", "sort", "direction"];
 
     function restore() {
         if (storyPanel.hidden) return;
@@ -57,6 +60,10 @@
         history.replaceState({ ...history.state, savedStories: state }, "");
         // Return links use the latest grouping choice independently of the search.
         const returnUrl = new URL(location.href);
+        if (inCollection) {
+            const preferences = Object.fromEntries(browseFields.map(key => [key, returnUrl.searchParams.get(key)]));
+            write("browse", user, preferences);
+        }
         returnUrl.searchParams.delete("group");
         write("position", user, { ...state, query: returnUrl.search });
     }
@@ -75,6 +82,7 @@
     const labels = new Map(choices.map(button => [button.dataset.scope, button.querySelector("strong").textContent]));
     const fields = [...labels.keys()].filter(key => key !== "all");
     const dateFilterKeys = ["publication_date", "last_updated", "date_saved"];
+    if (inCollection) dateFilterKeys.push("date_added");
     function normalize(keys) {
         const selected = fields.filter(key => keys.includes(key));
         return keys.includes("all") || !selected.length || selected.length === fields.length
@@ -308,7 +316,7 @@
             results.replaceChildren(...next.querySelector(".saved-results").children);
             restoreSections();
             page.querySelector(".saved-count").textContent = next.querySelector(".saved-count").textContent;
-            const total = "#stories-tab .filters-popup-tab-count";
+            const total = inCollection ? ".collection-story-count" : "#stories-tab .filters-popup-tab-count";
             page.querySelector(total).textContent = next.querySelector(total).textContent;
             const currentFilters = page.querySelector(".saved-active-filters");
             const nextFilters = next.querySelector(".saved-active-filters");
@@ -322,6 +330,10 @@
                 url.searchParams.get("story_status") || "all",
                 url.searchParams.get("filter_set"),
             );
+            if (inCollection) {
+                const sort = storyPanel.querySelector(".saved-sort");
+                sort.replaceChildren(...next.querySelector(".saved-sort").children);
+            }
             for (const selector of [".saved-search a", ".saved-sort-options a"]) {
                 const links = next.querySelectorAll(selector);
                 page.querySelectorAll(selector).forEach((link, i) => link.href = links[i].href);
@@ -338,12 +350,34 @@
             if (pending === controller) results.removeAttribute("aria-busy");
         }
     }
+    document.addEventListener("saved-bookmarks-changed", () => refreshResults(null, true));
+    if (inCollection) {
+        document.addEventListener("collection-members-changed", () => refreshResults(null, true));
+    }
     document.addEventListener("saved-filters-change", event => {
         const { topicIds, tagIds, dateFilters, storyStatus, filterSetId } = event.detail;
         setFilterFields(topicIds, tagIds, dateFilters, storyStatus, filterSetId);
         refreshResults(event.detail);
     });
     window.addEventListener("pagehide", () => pending?.abort());
+    // A bare collection URL restores its own controls. Explicit URLs win,
+    // including the clear-search link, which always carries the sort fields.
+    if (inCollection && !location.search) {
+        const previous = read("browse", user);
+        const url = new URL(location.href);
+        for (const key of browseFields) {
+            if (typeof previous?.[key] === "string" && previous[key]) url.searchParams.set(key, previous[key]);
+        }
+        if (url.search) {
+            history.replaceState(history.state, "", url);
+            input.defaultValue = input.value = url.searchParams.get("q") || "";
+            showScopes((url.searchParams.get("scope") || "all").split(","));
+            for (const key of ["sort", "direction"]) {
+                if (url.searchParams.has(key)) form.elements[key].value = url.searchParams.get(key);
+            }
+            refreshResults(null, true);
+        }
+    }
     restoreGrouping();
     window.addEventListener("pageshow", event => {
         if (event.persisted) restoreGrouping();

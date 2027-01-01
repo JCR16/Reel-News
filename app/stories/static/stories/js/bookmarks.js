@@ -70,7 +70,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }));
         if (isSavedPage && bookmarkStates.includes(false)) {
-            window.location.reload();
+            document.dispatchEvent(new Event("saved-bookmarks-changed"));
         }
     });
 
@@ -120,7 +120,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     String(data.bookmarked)
                 );
                 if (isSavedPage && !data.bookmarked) {
-                    window.location.reload();
+                    document.dispatchEvent(new CustomEvent("saved-bookmarks-changed", {
+                        detail: { storyId: Number(button.dataset.storyId) },
+                    }));
                 }
 
             } catch (error) {

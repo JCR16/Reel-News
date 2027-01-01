@@ -10,6 +10,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("collections/<int:collection_id>/", views.saved_collection, name="saved_collection"),
     # Display the latest published revision.
     path(
         "<int:story_id>/",

@@ -4,11 +4,13 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import DEFAULT_DB_ALIAS, transaction
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, F, OuterRef, Subquery, Window
+from django.db.models.functions import RowNumber, Trim
 
 from accounts.models import Collection, CollectionBookmark
 from accounts.services.bookmark_manager import ensure_bookmark
 from stories.models import Story
+from stories.services.story_images import collection_thumbnail, public_image
 
 
 class CollectionResourceNotFound(ValidationError):
@@ -90,6 +92,40 @@ def get_collections(user):
     return _owned(user, _database(user)).annotate(
         story_count=Count("memberships__storyid"),
     ).order_by("-updatedat", "collectionid")
+
+
+def get_collection_previews(user, *, secure=False):
+    """Rank usable published images across the owner's collections in one query."""
+    order = ("-addedat", "storyid")
+    candidates = CollectionBookmark.objects.using(_database(user)).filter(
+        userid=user.pk,
+        bookmark__storyid__status__in=("Published", "Archived"),
+        bookmark__storyid__publishedrevisionnum__isnull=False,
+    ).annotate(image=Trim("bookmark__storyid__imageurl")).filter(
+        image__istartswith="https://" if secure else "http",
+    ).order_by("collectionid", *order)
+    ranked = candidates.annotate(position=Window(
+        RowNumber(), partition_by=[F("collectionid")], order_by=order,
+    ))
+    previews = {}
+    invalid = set()
+
+    def collect(rows):
+        for collection_id, url in rows.values_list("collectionid", "image"):
+            images = previews.setdefault(collection_id, [])
+            if len(images) == 3:
+                continue
+            if public_image(url, secure):
+                images.append(collection_thumbnail(url))
+            else:
+                invalid.add(collection_id)
+
+    collect(ranked.filter(position__lte=3))
+    # Malformed legacy URLs can pass the SQL prefix check. Backfill all
+    # affected collections together, never issuing a query per collection.
+    if invalid:
+        collect(ranked.filter(collectionid__in=invalid, position__gt=3))
+    return previews
 
 
 def get_collection_story_ids(user):

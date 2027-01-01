@@ -1,35 +1,11 @@
-from ipaddress import ip_address
-from urllib.parse import urlsplit
-
 from django import template
-from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from django.templatetags.static import static
 from django.utils.text import Truncator
 
+from stories.services.story_images import public_image
+
 
 register = template.Library()
-validate_image_url = URLValidator(schemes=["https", "http"])
-
-
-def _public_image(url, secure):
-    """Check URL syntax and literal hosts without DNS or network requests."""
-    if not url:
-        return False
-    try:
-        validate_image_url(url)
-        parts = urlsplit(url)
-        if parts.username is not None or parts.port == 0 or (secure and parts.scheme != "https"):
-            return False
-    except (ValidationError, ValueError):
-        return False
-
-    host = parts.hostname.rstrip(".")
-    try:
-        address = ip_address(host)
-    except ValueError:
-        return "." in host and not host.endswith((".localhost", ".local", ".internal"))
-    return address.is_global and not address.is_multicast
 
 
 @register.inclusion_tag("stories/_share_preview.html")
@@ -42,7 +18,7 @@ def share_preview(request, path, revision=None, image=None):
         summary = " ".join((revision.summary or "").split())
         description = Truncator(summary).chars(200) or title
 
-    if not _public_image(image, request.is_secure()):
+    if not public_image(image, request.is_secure()):
         image = static("stories/images/reel-news-preview.png")
     return {
         "title": title,

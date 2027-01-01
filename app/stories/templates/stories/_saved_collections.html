@@ -48,14 +48,10 @@
             <header>
                 {% include "stories/_collection_folder.html" %}
                 <div class="collection-identity">
-                    <h2></h2>
+                    <h2><a class="collection-link"></a></h2>
                     <span></span>
                 </div>
-                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="collection-menu">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>
-                    </svg>
-                </button>
+                {% include "stories/_collection_menu_button.html" %}
             </header>
         </article>
     </template>

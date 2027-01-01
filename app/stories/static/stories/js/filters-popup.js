@@ -8,6 +8,7 @@
     const storageKey = savedUser ? `reelNews.saved.filters.${savedUser}` : null;
     const selected = { topics: new Map(), tags: new Map() };
     const dateCategoryKeys = ["publication_date", "last_updated", "date_saved"];
+    if (savedPage?.dataset.collectionId) dateCategoryKeys.push("date_added");
     const datePeriods = new Set(["any", "24h", "week", "month", "year", "custom"]);
     const datePeriodLabels = {
         any: "Any time",

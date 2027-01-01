@@ -164,40 +164,10 @@
                 </div>
             </div>
         </section>
-        <section class="filter-section" data-filter-section="date-saved">
-            <button class="filter-section-toggle" type="button" id="filter-date-saved-toggle"
-                    aria-expanded="false" aria-controls="filter-date-saved-content">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.5.87l-4.5-2.58a2 2 0 0 0-2 0l-4.5 2.58A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/></svg>
-                <span class="filter-section-label">Date saved</span>
-                <span class="filter-selection-summary" data-date-summary="date_saved">{{ date_filter_state.date_saved.summary }}</span>
-                <svg class="filter-section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
-            </button>
-            <div class="filter-section-content" id="filter-date-saved-content" hidden>
-                <div class="filter-date-options" role="radiogroup" aria-label="Date saved"
-                     data-date-filter-options="date_saved">
-                    {% for value, label in date_filter_options %}
-                    <label class="filter-date-option" data-selected="{% if date_filter_state.date_saved.period == value %}true{% else %}false{% endif %}">
-                        <span>{{ label }}</span>
-                        <input type="radio" name="date_saved" value="{{ value }}"
-                               {% if date_filter_state.date_saved.period == value %}checked{% endif %}>
-                    </label>
-                    {% endfor %}
-                </div>
-                <div class="filter-custom-range" data-date-custom="date_saved"
-                     {% if date_filter_state.date_saved.period != "custom" %}hidden{% endif %}>
-                    <label>From
-                        <input type="date" data-date-from="date_saved"
-                               value="{{ date_filter_state.date_saved.from }}">
-                    </label>
-                    <label>To
-                        <input type="date" data-date-to="date_saved"
-                               value="{{ date_filter_state.date_saved.to }}">
-                    </label>
-                    <p class="filter-date-error" data-date-error="date_saved"
-                       aria-live="polite" {% if not date_filter_state.date_saved.error %}hidden{% endif %}>{{ date_filter_state.date_saved.error }}</p>
-                </div>
-            </div>
-        </section>
+        {% include "stories/_saved_date_section.html" with key="date_saved" slug="date-saved" label="Date saved" state=date_filter_state.date_saved %}
+        {% if collection %}
+        {% include "stories/_saved_date_section.html" with key="date_added" slug="date-added" label="Date added" state=date_filter_state.date_added %}
+        {% endif %}
         <section class="filter-section" data-filter-section="story-status">
             <button class="filter-section-toggle" type="button" id="filter-story-status-toggle"
                     aria-expanded="false" aria-controls="filter-story-status-content">
@@ -263,7 +233,7 @@
             <div class="saved-filter-sets" data-saved-filter-sets
                  data-api-url="{% url 'saved_filter_sets' %}"
                  data-limit="{{ saved_filter_set_limit }}"
-                 data-saved-filter-user="{{ request.user.pk|default_if_none:'' }}">
+                 data-saved-filter-user="{{ request.user.pk|default_if_none:'' }}{% if collection %}.collection.{{ collection.pk }}{% endif %}">
                 <div class="saved-filter-set-list" data-saved-filter-set-list aria-live="polite">
                     <p class="filter-placeholder" role="status">Loading saved filter sets…</p>
                 </div>

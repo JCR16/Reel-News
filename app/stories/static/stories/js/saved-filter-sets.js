@@ -8,6 +8,8 @@
     const storageKey = `reelNews.saved.filters.${user}`;
     const limit = Number(section.dataset.limit);
     const popup = section.closest(".filters-popup");
+    const dateKeys = [...popup.querySelectorAll("[data-date-filter-options]")]
+        .map(group => group.dataset.dateFilterOptions);
     const list = section.querySelector("[data-saved-filter-set-list]");
     const savedCount = section.querySelector("[data-saved-filter-set-count]");
     const setsTabCount = popup.querySelector("[data-sets-tab-count]");
@@ -105,9 +107,14 @@
             ["publication_date", "Published"],
             ["last_updated", "Updated"],
             ["date_saved", "Saved"],
+            ["date_added", "Date added"],
         ]) {
             const state = filters[key];
             if (!state || state.period === "any") continue;
+            if (!dateKeys.includes(key)) {
+                summary.push("Date added (collections only)");
+                continue;
+            }
             const range = state.period === "custom"
                 ? (state.from && state.to ? `${state.from}–${state.to}` : "Custom range")
                 : dateLabels[state.period];
@@ -139,7 +146,7 @@
             filters.topics.length ||
             filters.tags.length ||
             filters.story_status !== "all" ||
-            ["publication_date", "last_updated", "date_saved"].some(key => {
+            dateKeys.some(key => {
                 const state = filters[key];
                 return state.period !== "any" && (
                     state.period !== "custom" ||
@@ -153,7 +160,7 @@
         const filters = configuration.filters;
         return filters.topics.length + filters.tags.length +
             Number(filters.story_status !== "all") +
-            ["publication_date", "last_updated", "date_saved"].filter(key => {
+            dateKeys.filter(key => {
                 const state = filters[key];
                 return state.period !== "any" && (
                     state.period !== "custom" ||
@@ -162,7 +169,7 @@
             }).length;
     }
 
-    function normalizeConfiguration(configuration) {
+    function filtersForView(configuration) {
         const filters = configuration?.filters ?? {};
         const normalized = {
             topics: [...new Set(Array.isArray(filters.topics) ? filters.topics.map(Number) : [])]
@@ -172,7 +179,7 @@
                 .filter(id => Number.isSafeInteger(id) && id > 0)
                 .sort((left, right) => left - right),
         };
-        for (const key of ["publication_date", "last_updated", "date_saved"]) {
+        for (const key of dateKeys) {
             const state = filters[key];
             normalized[key] = {
                 period: typeof state?.period === "string" ? state.period : "any",
@@ -183,12 +190,12 @@
             }
         }
         normalized.story_status = filters.story_status || "all";
-        return JSON.stringify({ version: configuration?.version, filters: normalized });
+        return { version: configuration?.version, filters: normalized };
     }
 
     function isModified(filterSet) {
-        return normalizeConfiguration(currentConfiguration()) !==
-            normalizeConfiguration(filterSet.configuration);
+        return JSON.stringify(filtersForView(currentConfiguration())) !==
+            JSON.stringify(filtersForView(filterSet.configuration));
     }
 
     function setActiveTab(tab, focus = false) {
@@ -344,6 +351,11 @@
             const selectButton = document.createElement("button");
             selectButton.type = "button";
             selectButton.className = "saved-filter-set-select";
+            // A collection-only set must not clear the user's All stories filters.
+            const filters = filterSet.configuration.filters;
+            if (!dateKeys.includes("date_added") && filters.date_added && filters.date_added.period !== "any") {
+                selectButton.disabled = !hasActiveFilters(filtersForView(filterSet.configuration));
+            }
             selectButton.setAttribute("aria-pressed", String(isSelected));
             selectButton.setAttribute(
                 "aria-label",
@@ -552,7 +564,7 @@
                 .map(option => Number(option.dataset.filterId))
                 .filter(id => Number.isSafeInteger(id) && id > 0);
         }
-        for (const key of ["publication_date", "last_updated", "date_saved"]) {
+        for (const key of dateKeys) {
             const checked = section.closest(".filters-popup").querySelector(
                 `[data-date-filter-options="${key}"] input:checked`,
             );
@@ -630,6 +642,10 @@
             return;
         }
 
+        const configuration = currentConfiguration();
+        // Updating a shared set from All stories must retain its collection rule.
+        const added = filterSet.configuration.filters.date_added;
+        if (!dateKeys.includes("date_added") && added) configuration.filters.date_added = added;
         saving = true;
         setActionMessage("");
         render();
@@ -642,7 +658,7 @@
                     "X-CSRFToken": csrfInput.value,
                 },
                 credentials: "same-origin",
-                body: JSON.stringify({ configuration: currentConfiguration() }),
+                body: JSON.stringify({ configuration }),
             });
             const data = await readResponse(response);
             if (!response.ok || !data?.filter_set) {

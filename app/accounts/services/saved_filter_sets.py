@@ -10,6 +10,8 @@ from django.db.models.functions import Lower, Trim
 from accounts.models import SavedFilterSet
 from stories.models import Tag
 from stories.services.saved_search import (
+    COLLECTION_DATE_FILTERS,
+    DATE_FILTERS,
     DATE_FILTER_LABELS,
     STORY_STATUS_LABELS,
     saved_date_filter_state,
@@ -21,9 +23,7 @@ CONFIGURATION_LIMIT_BYTES = 8 * 1024
 FILTER_KEYS = {
     "topics",
     "tags",
-    "publication_date",
-    "last_updated",
-    "date_saved",
+    *COLLECTION_DATE_FILTERS,
     "story_status",
 }
 
@@ -169,11 +169,12 @@ def clean_configuration(value, database, *, require_active=False):
     }
 
     date_params = {}
-    for key in ("publication_date", "last_updated", "date_saved"):
+    categories = COLLECTION_DATE_FILTERS if "date_added" in filters else DATE_FILTERS
+    for key in categories:
         cleaned[key] = _clean_date_filter(
             key, filters.get(key, {"period": "any"}), date_params,
         )
-    date_states, _ = saved_date_filter_state(date_params)
+    date_states, _ = saved_date_filter_state(date_params, categories=categories)
     for key, state in date_states.items():
         if state["error"]:
             _invalid(f"configuration.filters.{key}", state["error"])
@@ -194,7 +195,7 @@ def clean_configuration(value, database, *, require_active=False):
         or cleaned["story_status"] != "all"
         or any(
             cleaned[key]["period"] != "any"
-            for key in ("publication_date", "last_updated", "date_saved")
+            for key in categories
         )
     ):
         _invalid(

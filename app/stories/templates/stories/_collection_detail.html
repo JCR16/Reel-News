@@ -1,0 +1,24 @@
+<main class="saved-stories collection-detail" data-collection-id="{{ collection.pk }}" data-saved-user="{{ request.user.pk }}.collection.{{ collection.pk }}"
+      data-url="{% url 'collections' %}" aria-labelledby="collection-title">
+    <a class="back-link" href="{% url 'feed' %}?filter=saved&amp;tab=collections"
+       data-saved-return="{{ request.user.pk }}">&larr; All collections</a>
+    <header class="collection-heading">
+        {% include "stories/_collection_folder.html" %}
+        <div>
+            <h1 id="collection-title">{{ collection.name }}</h1>
+            <p aria-live="polite">
+                <span class="collection-story-count">{{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
+                &middot; Updated <time datetime="{{ collection.updatedat|date:'c' }}">{{ collection.updatedat|date:"M j, Y" }}</time>
+            </p>
+        </div>
+        {% include "stories/_collection_menu_button.html" %}
+    </header>
+    <p class="collection-description"{% if not collection.description %} hidden{% endif %}>{{ collection.description|default:"" }}</p>
+    <div class="collection-state" hidden>
+        <p role="status"></p>
+        <button type="button">Try again</button>
+    </div>
+    <section class="collection-stories" aria-label="Collection stories">
+        {% include "stories/_saved_browser.html" %}
+    </section>
+</main>

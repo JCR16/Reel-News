@@ -11,7 +11,9 @@
                     <h2><a href="{{ story_url }}?from=saved">{{ story.headline }}</a></h2>
                     <div class="saved-stories-meta">
                         {% include "stories/_story_metadata.html" with story=story only %}
-                        {% if story.saved_date %}
+                        {% if story.added_date %}
+                            <p>Added <time datetime="{{ story.added_date|date:'Y-m-d' }}">{{ story.added_date|date:"M j, Y" }}</time></p>
+                        {% elif story.saved_date %}
                             <p>Saved <time datetime="{{ story.saved_date|date:'Y-m-d' }}">{{ story.saved_date|date:"M j, Y" }}</time></p>
                         {% endif %}
                     </div>
@@ -25,9 +27,17 @@
                 </div>
             </article>
         {% empty %}
-            {% if search_query or filters_active %}
+            {% if collection and not saved_total %}
+        <div class="collection-empty saved-stories-empty">
+            <div class="collection-empty-icon">{% include "stories/_folder_plus.html" with size=32 only %}</div>
+            <h2>No stories in this collection yet</h2>
+            <p>Use the Add to collections button on a saved story card to add stories here.</p>
+        </div>
+            {% elif search_query or filters_active %}
                 <p class="saved-stories-empty">
-                    {% if search_query and filters_active %}
+                    {% if collection %}
+                        No stories in this collection match your search or filters.
+                    {% elif search_query and filters_active %}
                         No saved stories match “{{ search_query }}” with the selected filters.
                     {% elif search_query %}
                         No saved stories match “{{ search_query }}”.

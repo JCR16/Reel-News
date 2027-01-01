@@ -197,6 +197,7 @@ function createCollectionPicker(dialog, { create, onUpdate }) {
         const failures = await selection.save(write);
         // A lost response or concurrent edit can leave the server ahead of the client.
         // Reconcile only pending changes, preserving unrelated memberships.
+        let reconciled = false;
         if (failures.length) {
             try {
                 const latest = new CollectionSelection(storyId, await storyCollections(dialog.dataset.url));
@@ -206,6 +207,7 @@ function createCollectionPicker(dialog, { create, onUpdate }) {
                     else latest.selected.delete(item.id);
                 }
                 selection = latest;
+                reconciled = true;
             } catch {
                 // Confirmed writes are already applied. Retry only the outstanding ones.
             }
@@ -215,7 +217,7 @@ function createCollectionPicker(dialog, { create, onUpdate }) {
         list.inert = false;
         search.disabled = false;
         for (const button of form.querySelectorAll("button")) button.disabled = false;
-        onUpdate(selection.collections);
+        onUpdate(selection.collections, !reconciled);
         if (selection.collections.some(item => selection.contains(item))) {
             document.querySelectorAll(`.bookmark-button[data-story-id="${storyId}"]`).forEach(button => {
                 button.setAttribute("aria-pressed", "true");

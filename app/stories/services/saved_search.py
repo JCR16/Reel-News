@@ -22,6 +22,7 @@ DATE_FILTERS = {
     "last_updated": {"label": "Last updated"},
     "date_saved": {"label": "Saved"},
 }
+COLLECTION_DATE_FILTERS = {**DATE_FILTERS, "date_added": {"label": "Date added"}}
 DATE_FILTER_LABELS = dict(DATE_FILTER_OPTIONS)
 
 STORY_STATUS_OPTIONS = (
@@ -145,7 +146,7 @@ def _custom_date_summary(start, end):
     )
 
 
-def saved_date_filter_state(params, *, now=None):
+def saved_date_filter_state(params, *, now=None, categories=DATE_FILTERS):
     """Parse Saved Stories date state and return display state plus active bounds."""
     now = now or timezone.now()
     local_now = timezone.localtime(now)
@@ -153,7 +154,7 @@ def saved_date_filter_state(params, *, now=None):
     states = {}
     ranges = {}
 
-    for key in DATE_FILTERS:
+    for key in categories:
         period = params.get(key, "any")
         if period not in DATE_FILTER_LABELS:
             period = "any"
@@ -163,7 +164,7 @@ def saved_date_filter_state(params, *, now=None):
             "period": period,
             "from": start_value,
             "to": end_value,
-            "label": DATE_FILTERS[key]["label"],
+            "label": categories[key]["label"],
             "summary": DATE_FILTER_LABELS[period],
             "active": False,
             "error": "",
@@ -253,4 +254,6 @@ def filter_stories_by_dates(
         stories = _filter_date_range(
             stories, saved_date_field, date_ranges["date_saved"],
         )
+    if "date_added" in date_ranges:
+        stories = _filter_date_range(stories, "addedat", date_ranges["date_added"])
     return stories

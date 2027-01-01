@@ -6,14 +6,16 @@
 from django.contrib.auth.views import redirect_to_login
 from django.conf import settings
 from django.db import InterfaceError, OperationalError
-from django.db.models import Case, Count, Exists, OuterRef, Subquery, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Subquery, Value, When
 from django.db.models.functions import Coalesce, Lower, Trim
 from django.http import Http404
 from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle, Tag
-from .services.saved_grouping import GROUP_OPTIONS, group_saved_stories
+from .services.saved_grouping import COLLECTION_GROUP_OPTIONS, GROUP_OPTIONS, group_saved_stories
 from .services.saved_search import (
+    COLLECTION_DATE_FILTERS,
+    DATE_FILTERS,
     DATE_FILTER_OPTIONS,
     STORY_STATUS_OPTIONS,
     SCOPES,
@@ -26,7 +28,7 @@ from .services.saved_search import (
     saved_scope,
     search_saved_stories,
 )
-from accounts.services.collection_manager import COLLECTION_FIELD_LIMITS
+from accounts.services import collection_manager
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 
@@ -38,12 +40,17 @@ SAVED_SORTS = {
 }
 
 
-def _sort_saved(stories, query):
-    sort = query.get("sort", "saved")
+COLLECTION_SORTS = {"added": ("Date added", "added_date", "Newest", "Oldest"), **SAVED_SORTS}
+
+
+def _sort_saved(stories, query, *, in_collection=False):
+    options = COLLECTION_SORTS if in_collection else SAVED_SORTS
+    default = "added" if in_collection else "saved"
+    sort = query.get("sort", default)
     direction = query.get("direction", "asc" if sort == "headline" else "desc")
-    if sort not in SAVED_SORTS or direction not in ("asc", "desc"):
-        sort, direction = "saved", "desc"
-    label, field, descending, ascending = SAVED_SORTS[sort]
+    if sort not in options or direction not in ("asc", "desc"):
+        sort, direction = default, "desc"
+    label, field, descending, ascending = options[sort]
 
     reverse = direction == "desc"
 
@@ -58,7 +65,7 @@ def _sort_saved(stories, query):
     stories.sort(key=lambda story: story["id"])
     stories.sort(key=sort_key, reverse=reverse)
     return {
-        "options": SAVED_SORTS, "key": sort, "direction": direction,
+        "options": options, "key": sort, "direction": direction,
         "label": label, "order": descending if reverse else ascending,
     }
 
@@ -93,20 +100,34 @@ def _saved_filter_ids(params, choices):
     return selected
 
 
-def feed(request):
-    saved_only = request.GET.get("filter") == "saved"
+def _saved_members(user, collection):
+    bookmarks = get_bookmarks(user)
+    if collection is not None:
+        # The composite bookmark join includes both the story and its owner.
+        bookmarks = bookmarks.filter(collection_memberships__collectionid=collection.pk).annotate(
+            addedat=F("collection_memberships__addedat"),
+        )
+    return bookmarks
+
+
+def feed(request, *, collection=None):
+    in_collection = collection is not None
+    saved_only = in_collection or request.GET.get("filter") == "saved"
+    categories = COLLECTION_DATE_FILTERS if in_collection else DATE_FILTERS
+    group_options = COLLECTION_GROUP_OPTIONS if in_collection else GROUP_OPTIONS
     try:
         if saved_only and not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
         filter_choices = _saved_filter_choices() if saved_only else None
         selected_filter_ids = _saved_filter_ids(request.GET, filter_choices) if saved_only else None
         date_filter_states, date_ranges = (
-            saved_date_filter_state(request.GET) if saved_only else (None, None)
+            saved_date_filter_state(request.GET, categories=categories) if saved_only else (None, None)
         )
         story_status_state = saved_story_status_state(request.GET) if saved_only else None
         stories = _load_feed_stories(
             request,
             saved_only=saved_only,
+            collection=collection,
             selected_filter_ids=selected_filter_ids,
             date_ranges=date_ranges,
             story_status=story_status_state["value"] if saved_only else "all",
@@ -118,19 +139,21 @@ def feed(request):
             or (story_status_state and story_status_state["active"])
         )
         if saved_only:
-            sorting = _sort_saved(stories, request.GET)
+            sorting = _sort_saved(stories, request.GET, in_collection=in_collection)
             group = request.GET.get("group", "")
-            if group not in GROUP_OPTIONS:
+            if group not in group_options:
                 group = ""
             groups = group_saved_stories(stories, group, filter_choices)
         total = (
-            get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count()
+            _saved_members(request.user, collection).filter(Exists(published_bookmark_revisions())).count()
             if query or filters_active else len(stories)
         )
     except (OperationalError, InterfaceError):
         return render(request, "stories/feed.html", {"feed_unavailable": True}, status=503)
 
     context = {"stories": stories}
+    if in_collection:
+        context["collection"] = collection
     if saved_only:
         context["saved_only"] = True
         context["search_query"] = query
@@ -142,7 +165,7 @@ def feed(request):
         context["saved_total"] = total
         context["sorting"] = sorting
         context["grouping"] = {
-            "key": group, "label": GROUP_OPTIONS[group], "options": GROUP_OPTIONS, "groups": groups,
+            "key": group, "label": group_options[group], "options": group_options, "groups": groups,
         }
         context["filter_choices"] = filter_choices
         context["selected_filter_ids"] = selected_filter_ids
@@ -169,9 +192,7 @@ def feed(request):
             and 0 < int(requested_filter_set_id) <= 2_147_483_647
             else ""
         )
-        context["collection_limit"] = settings.COLLECTION_LIMIT
-        context["collection_story_limit"] = settings.COLLECTION_STORY_LIMIT
-        context["collection_field_limits"] = COLLECTION_FIELD_LIMITS
+        context.update(_collection_settings())
         context["saved_filter_set_limit"] = getattr(
             settings, "SAVED_FILTER_SET_LIMIT", 25,
         )
@@ -188,13 +209,13 @@ def _revision_source_count():
 
 def _load_feed_stories(
     request, *, saved_only=False, selected_filter_ids=None, date_ranges=None,
-    story_status="all",
+    story_status="all", collection=None,
 ):
     bookmarked_ids = set()
     if saved_only:
         # The bookmark service includes publicly accessible archived stories
         # and orders bookmarks from newest to oldest.
-        bookmarks = get_bookmarks(request.user)
+        bookmarks = _saved_members(request.user, collection)
         query = request.GET.get("q", "").strip()
         if query:
             bookmarks = search_saved_stories(bookmarks, query, saved_scope(request.GET))
@@ -210,6 +231,8 @@ def _load_feed_stories(
                 bookmarks,
                 date_ranges=date_ranges,
             )
+        if collection is not None:
+            return _collection_cards(bookmarks, request.user)
         story_entries = (
             (bookmark.storyid, bookmark.datecreated)
             for bookmark in bookmarks
@@ -226,46 +249,15 @@ def _load_feed_stories(
         story_entries = ((story, None) for story in stories)
 
     results = []
-    source_count = _revision_source_count()
-    earlier_publications = StoryRevision.objects.all().filter(
-        storyid_id=OuterRef("storyid_id"),
-        revisionnum__lt=OuterRef("revisionnum"),
-        status="Published",
-    )
-
+    annotations = _card_annotations()
     for story, saved_date in story_entries:
-
-        # Retrieve the published revision, even if a newer
-        # working revision exists.
         revision = StoryRevision.objects.filter(
-            storyid_id=story.storyid,
-            revisionnum=story.publishedrevisionnum,
-            status="Published",
-        ).annotate(
-            source_count=source_count,
-            is_updated=Exists(earlier_publications),
-        ).first()
-
-        # Skip stories without a valid published revision.
+            storyid_id=story.storyid, revisionnum=story.publishedrevisionnum, status="Published",
+        ).annotate(**annotations).first()
         if revision is None:
             continue
-
-        entry = {
-            "id": story.storyid,
-            "headline": revision.headline,
-            "summary": revision.summary,
-            "image": story.imageurl,
-            "source_count": revision.source_count,
-            "revision_date": revision.datecreated,
-            "is_updated": revision.is_updated,
-
-            # Whether the user has already bookmarked this story.
-            "bookmarked": saved_only or story.storyid in bookmarked_ids,
-
-            # All stories reaching this point are publicly
-            # available, so only authentication is required.
-            "can_bookmark": request.user.is_authenticated,
-        }
+        entry = _story_card(story, revision, saved_only or story.storyid in bookmarked_ids,
+                            request.user.is_authenticated)
         if saved_only:
             entry["saved_date"] = saved_date
             entry["status"] = story.status
@@ -279,6 +271,68 @@ def _load_feed_stories(
 
     return results
 
+
+def _collection_settings():
+    return {
+        "collection_limit": settings.COLLECTION_LIMIT,
+        "collection_story_limit": settings.COLLECTION_STORY_LIMIT,
+        "collection_field_limits": collection_manager.COLLECTION_FIELD_LIMITS,
+    }
+
+
+def _card_annotations():
+    earlier_publications = StoryRevision.objects.all().filter(
+        storyid_id=OuterRef("storyid_id"),
+        revisionnum__lt=OuterRef("revisionnum"),
+        status="Published",
+    )
+
+    return {"source_count": _revision_source_count(), "is_updated": Exists(earlier_publications)}
+
+
+def _story_card(story, revision, bookmarked, can_bookmark):
+    return {
+        "id": story.storyid,
+        "headline": revision.headline,
+        "summary": revision.summary,
+        "image": story.imageurl,
+        "source_count": revision.source_count,
+        "revision_date": revision.datecreated,
+        "is_updated": revision.is_updated,
+        "bookmarked": bookmarked,
+        "can_bookmark": can_bookmark,
+    }
+
+
+def saved_collection(request, collection_id):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+    try:
+        collection = collection_manager.get_collection(request.user, collection_id)
+    except collection_manager.CollectionNotFound:
+        raise Http404("Collection not found.") from None
+    return feed(request, collection=collection)
+
+
+def _collection_cards(bookmarks, user):
+    members = list(bookmarks)
+    # Fetch only current public revisions, retaining membership order below.
+    revisions = {
+        revision.storyid_id: revision for revision in StoryRevision.objects.filter(
+            storyid_id__in=[member.storyid_id for member in members],
+            revisionnum=F("storyid__publishedrevisionnum"),
+            status="Published",
+        ).annotate(**_card_annotations())
+    }
+    return [
+        {
+            **_story_card(member.storyid, revisions[member.storyid_id], True, user.is_authenticated),
+            "added_date": member.addedat,
+            "saved_date": member.datecreated,
+            "status": member.storyid.status,
+        }
+        for member in members if member.storyid_id in revisions
+    ]
 
 
 class StoryUnavailable(Http404):

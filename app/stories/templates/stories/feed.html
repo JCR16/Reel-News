@@ -20,7 +20,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% endcomment %}<link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-    <title>Reel News</title>
+    <title>{% if collection %}{{ collection.name }} | {% endif %}Reel News</title>
     {% if request and not saved_only and not feed_unavailable %}
         {% url "feed" as feed_url %}
         {% share_preview request feed_url %}
@@ -31,13 +31,18 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
     <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=story-collections-v3">
     {% if saved_only %}
-        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=story-collections-v2">
-        <script src="{% static 'stories/js/collection-picker.js' %}?v=story-collections-v3" defer></script>
-        <script src="{% static 'stories/js/saved-collections.js' %}?v=story-collections-v2" defer></script>
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=collection-browse-v1">
+        <script src="{% static 'stories/js/collection-picker.js' %}?v=collection-previews-v1" defer></script>
+        <script src="{% static 'stories/js/collection-actions.js' %}?v=collection-browse-v1" defer></script>
+        {% if collection %}
+        <script src="{% static 'stories/js/collection-detail.js' %}?v=collection-browse-v1" defer></script>
+        {% else %}
+        <script src="{% static 'stories/js/saved-collections.js' %}?v=collection-detail-v1" defer></script>
+        {% endif %}
         <script src="{% static 'stories/js/saved-group-visibility.js' %}?v=saved-preferences-v1" defer></script>
     {% endif %}
     <!-- Bookmark interaction JavaScript -->
-    <script src="{% static 'stories/js/bookmarks.js' %}?v=guest-bookmark-prompt" defer></script>
+    <script src="{% static 'stories/js/bookmarks.js' %}?v=collection-detail-v1" defer></script>
     <script src="{% static 'stories/js/feed-share.js' %}?v=snap-actions" defer></script>
     <!-- Summary expansion JavaScript -->
     <script src="{% static 'stories/js/summary-toggle.js' %}?v=summary-continuation-highlight" defer></script>
@@ -50,7 +55,11 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     {% if saved_only %}
         {% include "stories/_collection_dialog.html" %}
         {% include "stories/_collection_picker.html" %}
+        {% if collection %}
+        {% include "stories/_collection_detail.html" %}
+        {% else %}
         {% include "stories/_saved_stories.html" with stories=stories sorting=sorting grouping=grouping request=request search_query=search_query saved_total=saved_total search_scope=search_scope filters_active=filters_active selected_filter_choices=selected_filter_choices date_filter_state=date_filter_state selected_date_filters=selected_date_filters story_status_state=story_status_state saved_filter_set_id=saved_filter_set_id only %}
+        {% endif %}
     {% else %}
     <section id="center">
         <div class="feed">

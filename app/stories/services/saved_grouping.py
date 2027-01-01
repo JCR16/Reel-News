@@ -20,6 +20,9 @@ GROUP_OPTIONS = {
 }
 
 
+COLLECTION_GROUP_OPTIONS = {**GROUP_OPTIONS, "date_added": "Date added"}
+
+
 def _month(value):
     if not value:
         return None
@@ -65,7 +68,7 @@ def group_saved_stories(stories, key, filter_choices):
         for story_id, value in dates:
             memberships[story_id].add(_month(value))
     else:
-        field = "revision_date" if key == "last_updated" else "saved_date"
+        field = {"last_updated": "revision_date", "date_saved": "saved_date", "date_added": "added_date"}[key]
         for story in stories:
             memberships[story["id"]].add(_month(story[field]))
 
@@ -75,7 +78,7 @@ def group_saved_stories(stories, key, filter_choices):
             buckets[bucket].append(story)
 
     missing = buckets.pop(None, [])
-    if key in ("publication_date", "last_updated", "date_saved"):
+    if key in ("publication_date", "last_updated", "date_saved", "date_added"):
         groups = [
             {"id": month.strftime("%Y-%m"), "name": date_format(month, "F Y"), "stories": buckets[month]}
             for month in sorted(buckets, reverse=True)
