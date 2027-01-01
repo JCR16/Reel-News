@@ -103,7 +103,7 @@ class CollectionEndpointTests(CollectionTestCase):
                     response = self.client.generic(method, path, body, "application/json")
                     self.assertEqual(response.status_code, 400)
                     self.assertIn("error", response.json())
-        for payload in ({"name": " "}, {"name": "x" * 81}, {"description": 5}):
+        for payload in ({"name": " "}, {"name": "x" * 31}, {"description": "x" * 61}, {"description": 5}):
             self.assertEqual(self.client.patch(self.detail, payload, content_type="application/json").status_code, 400)
         for payload in ({"storyID": True}, {"storyID": -1}, {"storyID": "1"}, {"storyID": 1, "story_id": 2}):
             self.assertEqual(self.client.post(self.stories, payload, content_type="application/json").status_code, 400)

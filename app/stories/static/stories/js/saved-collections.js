@@ -80,16 +80,18 @@
         const node = template.content.firstElementChild.cloneNode(true);
         const name = node.querySelector("h2");
         name.textContent = name.title = item.name;
-        const description = node.querySelector("p");
-        if (item.description) description.textContent = description.title = item.description;
-        else description.remove();
         node.querySelector("span").textContent = `${item.story_count} ${item.story_count === 1 ? "story" : "stories"}`;
-        node.querySelector("button").setAttribute("aria-label", `Options for ${item.name}`);
+        const trigger = node.querySelector("button");
+        trigger.setAttribute("aria-label", `Options for ${item.name}`);
+        trigger.dataset.collectionId = item.id;
+        trigger.addEventListener("click", () => toggleMenu(trigger, item));
         return node;
     }
 
     function render() {
         if (!items) return;
+        closeMenu();
+        total.textContent = items.length;
         const query = search.value.trim().toLocaleLowerCase();
         const matches = items.filter(item => item.name.toLocaleLowerCase().includes(query)
             || item.description?.toLocaleLowerCase().includes(query));
@@ -136,6 +138,213 @@
         options.append(row);
     }
 
+    const menu = document.getElementById("collection-menu");
+    const menuButtons = [...menu.querySelectorAll("button")];
+    let menuTrigger;
+    let selected;
+
+    function closeMenu(restoreFocus = false) {
+        if (!menuTrigger) return;
+        menu.hidden = true;
+        menuTrigger.setAttribute("aria-expanded", "false");
+        if (restoreFocus) menuTrigger.focus({ preventScroll: true });
+        menuTrigger = null;
+    }
+
+    function toggleMenu(trigger, item) {
+        if (menuTrigger === trigger) return closeMenu(true);
+        closeMenu();
+        menuTrigger = trigger;
+        selected = item;
+        trigger.setAttribute("aria-expanded", "true");
+        menu.hidden = false;
+        const rect = trigger.getBoundingClientRect();
+        const bottom = document.querySelector(".navigation-pill")?.getBoundingClientRect().top ?? innerHeight;
+        const top = rect.bottom + menu.offsetHeight + 8 <= bottom ? rect.bottom + 4 : rect.top - menu.offsetHeight - 4;
+        menu.style.top = `${Math.max(8, top)}px`;
+        menu.style.right = `${Math.max(8, innerWidth - rect.right)}px`;
+        menuButtons[0].focus({ preventScroll: true });
+    }
+    function dismissMenu(event) {
+        if (menuTrigger && !menu.contains(event.target) && !menuTrigger.contains(event.target)) closeMenu();
+    }
+    document.addEventListener("click", dismissMenu);
+    document.addEventListener("focusin", dismissMenu);
+    window.addEventListener("scroll", () => closeMenu(), { passive: true });
+    window.addEventListener("resize", () => closeMenu());
+    menu.addEventListener("keydown", event => {
+        if (event.key === "Escape") return closeMenu(true);
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const index = menuButtons.indexOf(event.target);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? menuButtons.length - 1
+            : (index + (event.key === "ArrowDown" ? 1 : -1) + menuButtons.length) % menuButtons.length;
+        menuButtons[next].focus();
+    });
+
+    const dialog = document.getElementById("collection-dialog");
+    const form = dialog.querySelector("form");
+    const limit = Number(dialog.dataset.limit);
+    const title = dialog.querySelector("h2");
+    const fields = dialog.querySelector(".collection-fields");
+    const nameInput = form.elements.namedItem("name");
+    const description = form.elements.namedItem("description");
+    const deletion = dialog.querySelector("#collection-delete-message");
+    const error = dialog.querySelector('[role="alert"]');
+    const submit = dialog.querySelector('[type="submit"]');
+    const cancel = dialog.querySelector(".saved-filter-set-form-actions [data-dismiss]");
+    let busy = false;
+
+    function setError(element, text) {
+        element.textContent = text;
+        element.hidden = !text;
+    }
+    function fieldError(input, text) {
+        input.setAttribute("aria-invalid", String(Boolean(text)));
+        setError(document.getElementById(`${input.id}-error`), text);
+    }
+    function updateField(input) {
+        document.getElementById(`${input.id}-count`).textContent = `${input.value.length}/${input.maxLength}`;
+        fieldError(input, "");
+    }
+    for (const input of [nameInput, description]) {
+        input.addEventListener("input", () => updateField(input));
+    }
+
+    const dialogCopy = {
+        create: ["New collection", "Give your saved stories a place of their own.", "Create collection"],
+        edit: ["Edit collection", "Personalize your collection.", "Save changes"],
+        delete: ["Delete collection?", "Remove this collection from your library.", "Delete collection"],
+    };
+    const capacity = dialog.querySelector("#collection-capacity");
+    const progress = capacity.querySelector("progress");
+    progress.max = Math.max(1, limit);
+
+    function openDialog(action, item = null) {
+        closeMenu(true);
+        selected = item;
+        const deleting = action === "delete";
+        const atLimit = action === "create" && items.length >= limit;
+        dialog.dataset.action = action;
+        const [heading, subtitle, buttonLabel] = dialogCopy[action];
+        title.textContent = heading;
+        dialog.querySelector("#collection-subtitle").textContent = subtitle;
+        submit.querySelector("span").textContent = buttonLabel;
+        for (const icon of dialog.querySelectorAll("[data-for]")) {
+            icon.toggleAttribute("hidden", icon.dataset.for !== action);
+        }
+        fields.hidden = deleting;
+        deletion.hidden = !deleting;
+        deletion.querySelector("strong").textContent = deleting ? item.name : "";
+        capacity.hidden = action !== "create";
+        const describedBy = ["collection-subtitle"];
+        if (deleting) describedBy.push(deletion.id);
+        if (!capacity.hidden) {
+            describedBy.push(capacity.id);
+            capacity.querySelector(".collection-capacity").textContent = `${items.length} of ${limit} collections`;
+            capacity.querySelector(".collection-remaining").textContent = `${Math.max(0, limit - items.length)} remaining`;
+            progress.value = Math.min(items.length, limit);
+        }
+        dialog.setAttribute("aria-describedby", describedBy.join(" "));
+        nameInput.value = item?.name ?? "";
+        description.value = item?.description ?? "";
+        for (const input of [nameInput, description]) {
+            input.disabled = deleting || atLimit;
+            updateField(input);
+        }
+        submit.disabled = atLimit;
+        setError(error, atLimit ? "Collection limit reached. Delete a collection to make room for another." : "");
+        dialog.showModal();
+        (deleting || atLimit ? cancel : nameInput).focus();
+    }
+    panel.querySelectorAll("[data-create-collection]").forEach(button => {
+        button.addEventListener("click", () => openDialog("create"));
+    });
+    for (const button of menuButtons) {
+        button.addEventListener("click", () => openDialog(button.dataset.action, selected));
+    }
+    // Native dialog backdrops target the dialog itself, just like its scrollbar.
+    const clickedBackdrop = window.trackBackdrop((target, event) => {
+        if (target !== dialog) return false;
+        const rect = dialog.getBoundingClientRect();
+        return event.clientX < rect.left || event.clientX >= rect.right ||
+            event.clientY < rect.top || event.clientY >= rect.bottom;
+    }, dialog);
+    dialog.addEventListener("click", event => {
+        if (!busy && (event.target.closest("[data-dismiss]") || (event.target === dialog && clickedBackdrop()))) dialog.close();
+    });
+    dialog.addEventListener("cancel", event => {
+        if (busy) event.preventDefault();
+    });
+
+    function setBusy(value) {
+        busy = value;
+        form.setAttribute("aria-busy", String(value));
+        for (const button of form.querySelectorAll("button")) button.disabled = value;
+        nameInput.readOnly = description.readOnly = value;
+    }
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (busy || submit.disabled) return;
+        const deleting = dialog.dataset.action === "delete";
+        const name = nameInput.value.trim();
+        if (!deleting && !name) {
+            fieldError(nameInput, "Enter a collection name.");
+            nameInput.focus();
+            return;
+        }
+        // Programmatically populated legacy values can exceed the new input limits.
+        if (!deleting) {
+            for (const input of [nameInput, description]) {
+                if (input.value !== selected?.[input.name] && Array.from(input.value.trim()).length > input.maxLength) {
+                    fieldError(input, `Use at most ${input.maxLength} characters.`);
+                    input.focus();
+                    return;
+                }
+            }
+        }
+        const token = form.elements.namedItem("csrfmiddlewaretoken")?.value;
+        if (!token) return setError(error, "Refresh this page before making changes.");
+        setError(error, "");
+        setBusy(true);
+        try {
+            const url = selected ? `${panel.dataset.url}${selected.id}/` : panel.dataset.url;
+            const response = await fetch(url, {
+                method: deleting ? "DELETE" : selected ? "PATCH" : "POST",
+                credentials: "same-origin",
+                headers: { Accept: "application/json", "Content-Type": "application/json", "X-CSRFToken": token },
+                body: deleting ? undefined : JSON.stringify({ name, description: description.value.trim() || null }),
+            });
+            const data = response.status === 204 ? null : await response.json().catch(() => null);
+            const validResult = deleting ? response.status === 204 : Number.isInteger(data?.collection?.id);
+            if (!response.ok || !validResult) {
+                const invalid = [nameInput, description].filter(input => data?.errors?.[input.name]?.length);
+                if (invalid.length && !deleting) {
+                    for (const input of invalid) fieldError(input, data.errors[input.name][0]);
+                    invalid[0].focus();
+                } else {
+                    const fallback = [401, 403].includes(response.status)
+                        ? "Refresh the page and sign in again to continue." : "Couldn’t complete the request. Try again.";
+                    setError(error, data?.error || fallback);
+                }
+                return;
+            }
+            if (deleting) items = items.filter(item => item.id !== selected.id);
+            else if (selected) items = items.map(item => item.id === selected.id ? data.collection : item);
+            else items.push(data.collection);
+            dialog.close();
+            render();
+            const trigger = deleting ? null : grid.querySelector(`[data-collection-id="${data.collection.id}"]`);
+            const fallback = items.length ? newCollection : empty.querySelector("button");
+            (trigger || fallback).focus({ preventScroll: true });
+        } catch {
+            setError(error, "Couldn’t save your changes. Check your connection and try again.");
+        } finally {
+            setBusy(false);
+        }
+    });
+
     async function load() {
         message("Loading collections…");
         grid.setAttribute("aria-busy", "true");
@@ -145,7 +354,6 @@
             const data = await response.json();
             if (!Array.isArray(data.collections)) throw new Error();
             items = data.collections;
-            total.textContent = items.length;
             render();
         } catch {
             total.textContent = "—";

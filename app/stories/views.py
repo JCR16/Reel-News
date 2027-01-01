@@ -26,6 +26,7 @@ from .services.saved_search import (
     saved_scope,
     search_saved_stories,
 )
+from accounts.services.collection_manager import COLLECTION_FIELD_LIMITS
 from accounts.services.bookmark_manager import get_bookmarks, is_bookmarked
 
 
@@ -168,6 +169,8 @@ def feed(request):
             and 0 < int(requested_filter_set_id) <= 2_147_483_647
             else ""
         )
+        context["collection_limit"] = settings.COLLECTION_LIMIT
+        context["collection_field_limits"] = COLLECTION_FIELD_LIMITS
         context["saved_filter_set_limit"] = getattr(
             settings, "SAVED_FILTER_SET_LIMIT", 25,
         )

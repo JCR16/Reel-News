@@ -23,6 +23,8 @@ class CollectionConflict(ValidationError):
     """A name, membership, or capacity conflict."""
 
 
+# Editing limits are narrower than the storage columns for legacy collections.
+COLLECTION_FIELD_LIMITS = {"name": 30, "description": 60}
 _UNSET = object()
 
 
@@ -45,7 +47,7 @@ def _clean(field, value):
     value = value.strip()
     if not value and field == "name":
         raise ValidationError({"name": "Collection name cannot be empty."})
-    limit = Collection._meta.get_field(field).max_length
+    limit = COLLECTION_FIELD_LIMITS[field]
     if len(value) > limit:
         raise ValidationError({field: f"Use at most {limit} characters."})
     return value or None
@@ -116,13 +118,13 @@ def update_collection(user, collection_id, *, name=_UNSET, description=_UNSET):
         if name is _UNSET and description is _UNSET:
             raise ValidationError("Provide a name or description to update.")
         changes = []
-        if name is not _UNSET:
+        if name is not _UNSET and name != collection.name:
             name = _clean("name", name)
             if name != collection.name:
                 _check_name(_owned(user, db).exclude(pk=collection_id), name)
                 collection.name = name
                 changes.append("name")
-        if description is not _UNSET:
+        if description is not _UNSET and description != collection.description:
             description = _clean("description", description)
             if description != collection.description:
                 collection.description = description

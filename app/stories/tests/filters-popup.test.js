@@ -192,6 +192,7 @@ function setup({ href = "https://example.test/?filter=saved", storedFilters = nu
         },
     };
     vm.runInNewContext(script, {
+        window: { trackBackdrop: () => () => true },
         document, Map, URL, URLSearchParams, location, history,
         localStorage: {
             getItem: key => storage.get(key) ?? null,

@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.db import connections
+from django.test import override_settings
 from django.utils import timezone
 
 from accounts.models import Bookmark
@@ -89,6 +90,18 @@ class SavedSearchTests(PublicStoryTestCase):
         self.assertContains(response, 'aria-selected="false" aria-controls="collections-panel"')
         self.assertContains(response, 'data-url="/accounts/collections/" hidden')
         self.assertContains(response, 'aria-label="Search collections"')
+
+    @override_settings(COLLECTION_LIMIT=7)
+    def test_collection_management_uses_configured_limit_and_csrf_form(self):
+        response = self.search("")
+        self.assertContains(response, "data-create-collection", count=2)
+        self.assertContains(response, 'aria-controls="collection-menu"')
+        dialog = response.content.decode().split('<dialog id="collection-dialog"', 1)[1].split("</dialog>", 1)[0]
+        self.assertIn('data-limit="7"', dialog)
+        self.assertIn('name="csrfmiddlewaretoken"', dialog)
+        self.assertIn('name="name" required maxlength="30"', dialog)
+        self.assertIn('name="description" maxlength="60"', dialog)
+        self.assertIn("will remain bookmarked", dialog)
 
     def grouped_ids(self, key, query="", **params):
         response = self.search(query, group=key, **params)
@@ -244,6 +257,19 @@ class SavedSearchTests(PublicStoryTestCase):
             f'data-active-filter data-filter-category="tags" data-filter-id="{self.tag_ids[0]}"',
             rendered,
         )
+
+    def test_active_filter_heading_and_pills_are_separate_from_results(self):
+        self.assertNotContains(self.search(""), 'class="saved-filter-heading"')
+        response = self.search("", topic=self.topic_ids, tag=self.tag_ids)
+        html = response.content.decode()
+        heading = html.index('class="saved-filter-heading"')
+        pills = html.index('id="saved-filter-pills"')
+        self.assertIn('class="saved-active-filter-label">Filters</span>', html[heading:pills])
+        self.assertIn("data-clear-active-filters", html[heading:pills])
+        self.assertIn('class="saved-filter-overflow"', html[pills:html.index('class="saved-results-bar"')])
+        self.assertContains(response, 'aria-controls="saved-filter-pills"', count=1)
+        # A set can remain associated after its last individual filter is removed.
+        self.assertContains(self.search("", filter_set=7), 'class="saved-filter-set-link"')
 
     def test_categories_use_or_within_and_and_between(self):
         response = self.search("", topic=self.topic_ids, sort="headline", direction="asc")

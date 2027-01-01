@@ -288,6 +288,20 @@
         }
     }
 
+    function renderActiveSet() {
+        const selectedSet = filterSets.find(filterSet => String(filterSet.id) === selectedId);
+        const modified = selectedSet ? isModified(selectedSet) : false;
+        const heading = document.querySelector(".saved-filter-heading");
+        if (heading) {
+            const link = heading.querySelector(".saved-filter-set-link");
+            heading.querySelector(".saved-active-filter-label").hidden = Boolean(selectedSet);
+            link.hidden = !selectedSet;
+            link.querySelector("span").textContent = selectedSet?.name ?? "";
+            heading.querySelector(".saved-filter-modified").hidden = !modified;
+        }
+        return { selectedSet, modified };
+    }
+
     function render() {
         closeMenu();
         list.replaceChildren();
@@ -295,8 +309,7 @@
         setsTabCount.textContent = String(filterSets.length);
         filterTabCount.textContent = String(activeFilterCount(currentConfiguration()));
         updateSaveControl();
-        const selectedSet = filterSets.find(filterSet => String(filterSet.id) === selectedId);
-        const modified = selectedSet ? isModified(selectedSet) : false;
+        const { selectedSet, modified } = renderActiveSet();
         renderContext(selectedSet, modified);
 
         if (loading) {
@@ -864,6 +877,7 @@
     }
     window.addEventListener("resize", () => closeMenu());
 
+    document.addEventListener("saved-results", renderActiveSet);
     document.addEventListener("saved-filters-change", event => {
         selectedId = validId(event.detail?.filterSetId);
         render();

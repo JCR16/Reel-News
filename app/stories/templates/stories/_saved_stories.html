@@ -114,10 +114,22 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
     </section>
     </div>
     {% endif %}
-    {% if filters_active %}
-    <div class="saved-active-filters" aria-label="Active filters" aria-live="polite">
-        <span class="saved-active-filter-label">Filters:</span>
-        <div class="saved-active-filter-list">
+    {% if filters_active or saved_filter_set_id %}
+    <div class="saved-active-filters" role="group" aria-label="Active filters">
+        <div class="saved-filter-heading">
+            <span class="saved-active-filter-label">Filters</span>
+            <button type="button" class="saved-filter-set-link" aria-haspopup="dialog"
+                    aria-controls="filters-popup" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 3h12v18l-6-4-6 4z"/>
+                </svg>
+                <span></span>
+            </button>
+            <span class="saved-filter-modified" hidden>· Modified</span>
+            <button type="button" class="saved-filter-clear-all" data-clear-active-filters>Clear all</button>
+        </div>
+        <div class="saved-active-filter-list" id="saved-filter-pills">
             {% for choice in selected_filter_choices.topic %}
             <button type="button" class="saved-active-filter saved-active-topic"
                     data-active-filter data-filter-category="topics" data-filter-id="{{ choice.id }}"
@@ -158,8 +170,13 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
                 <span class="saved-active-filter-remove" aria-hidden="true">&times;</span>
             </button>
             {% endif %}
+            <button type="button" class="saved-filter-overflow" aria-controls="saved-filter-pills"
+                    aria-expanded="false" hidden>
+                <span></span>
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                     stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+            </button>
         </div>
-        <button type="button" class="saved-filter-clear-all" data-clear-active-filters>Clear all</button>
     </div>
     {% endif %}
     <div class="saved-results-bar">

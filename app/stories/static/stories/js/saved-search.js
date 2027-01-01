@@ -373,7 +373,9 @@
             choices[next % choices.length].focus();
         }
     });
+    const clickedOutside = window.trackBackdrop(target => picker.open && !picker.contains(target));
     function dismissPicker(event) {
+        if (event.type === "click" && event.detail && !clickedOutside()) return;
         if (!picker.contains(event.target)) picker.open = false;
     }
     document.addEventListener("click", dismissPicker);

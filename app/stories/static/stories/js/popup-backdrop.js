@@ -1,4 +1,31 @@
 (() => {
+    // A click can target the common ancestor of the press and release.
+    // Check both endpoints without interfering with selection or pointer capture.
+    function trackBackdrop(isBackdrop, root = document) {
+        let pressed = null;
+        let released = false;
+        root.addEventListener("pointerdown", event => {
+            released = false;
+            pressed = event.button === 0 && isBackdrop(event.target, event) ? event.pointerId : null;
+        }, true);
+        root.addEventListener("pointerup", event => {
+            // Touch capture can retarget the release to the original press target.
+            released = pressed !== null && pressed === event.pointerId &&
+                isBackdrop(document.elementFromPoint(event.clientX, event.clientY), event);
+            pressed = null;
+        }, true);
+        root.addEventListener("pointercancel", () => {
+            pressed = null;
+            released = false;
+        }, true);
+        return () => {
+            const valid = released;
+            released = false;
+            return valid;
+        };
+    }
+
+    window.trackBackdrop = trackBackdrop;
     const backdrop = document.querySelector("[data-popup-backdrop]");
     if (!backdrop) return;
 
@@ -64,10 +91,11 @@
         });
     }
 
+    const clickedBackdrop = trackBackdrop(target => target === backdrop, backdrop);
     backdrop.addEventListener("click", event => {
         event.stopPropagation();
         const current = activePopup;
-        if (!current) return;
+        if (!current || !clickedBackdrop()) return;
         current.onDismiss();
     });
 

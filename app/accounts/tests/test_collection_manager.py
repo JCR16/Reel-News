@@ -105,11 +105,23 @@ class CollectionManagerTests(CollectionTestCase):
             collections.rename_collection(self.user, self.cid, "STRASSE")
         self.assertEqual(second.name, "Straße")
 
+    def test_metadata_limits_and_legacy_edits(self):
+        current = collections.create_collection(self.user, "n" * 30, "d" * 60)
+        self.assertEqual((len(current.name), len(current.description)), (30, 60))
+        legacy = Collection.objects.create(userid=self.user, name="n" * 80, description="d" * 255)
+        with self.assertRaises(ValidationError):
+            collections.rename_collection(self.user, legacy.pk, "x" * 31)
+        updated = collections.update_collection(self.user, legacy.pk, name=legacy.name, description="New")
+        self.assertEqual(updated.name, "n" * 80)
+        Collection.objects.filter(pk=legacy.pk).update(description=legacy.description)
+        updated = collections.update_collection(self.user, legacy.pk, name="Short", description=legacy.description)
+        self.assertEqual(updated.description, "d" * 255)
+
     def test_invalid_metadata_and_ids(self):
-        for name in ("", "  ", None, 12, "a" * 81, "a\x00b"):
+        for name in ("", "  ", None, 12, "a" * 31, "a\x00b"):
             with self.subTest(name=name), self.assertRaises(ValidationError):
                 collections.create_collection(self.user, name)
-        for description in (3, "x" * 256, "a\x00b"):
+        for description in (3, "x" * 61, "a\x00b"):
             with self.subTest(description=description), self.assertRaises(ValidationError):
                 collections.update_collection(self.user, self.cid, description=description)
         for invalid in (None, True, 0, -1, 2**31):

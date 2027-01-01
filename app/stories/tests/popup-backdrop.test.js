@@ -42,6 +42,7 @@ function setup() {
     let nextFrameId = 0;
     const document = {
         body,
+        elementFromPoint: () => backdrop,
         querySelector: selector => selector === "[data-popup-backdrop]" ? backdrop : null,
     };
     const window = {
@@ -94,6 +95,17 @@ test("backdrop applies configurable effects and dismisses its active popup", () 
     assert.equal(backdrop.classList.contains("has-blur"), true);
 
     const event = { stopPropagation() { this.stopped = true; } };
+    const pointer = { target: backdrop, button: 0, pointerId: 1 };
+    backdrop.dispatch("pointerup", pointer);
+    backdrop.dispatch("click", event);
+    assert.equal(dismissCount, 0);
+    backdrop.dispatch("pointerdown", pointer);
+    backdrop.dispatch("pointercancel", pointer);
+    backdrop.dispatch("pointerup", pointer);
+    backdrop.dispatch("click", event);
+    assert.equal(dismissCount, 0);
+    backdrop.dispatch("pointerdown", pointer);
+    backdrop.dispatch("pointerup", pointer);
     backdrop.dispatch("click", event);
 
     assert.equal(event.stopped, true);

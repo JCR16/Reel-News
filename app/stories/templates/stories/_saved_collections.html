@@ -27,7 +27,7 @@
     </div>
     <div class="saved-results-bar collection-results-bar">
         <span class="collection-count" role="status"></span>
-        <button type="button" class="collection-new" disabled hidden>
+        <button type="button" class="collection-new" data-create-collection aria-haspopup="dialog" hidden>
             {% include "stories/_folder_plus.html" with size=16 only %}
             New collection
         </button>
@@ -36,7 +36,7 @@
         <div class="collection-empty-icon">{% include "stories/_folder_plus.html" with size=32 only %}</div>
         <h2>Organize your saved stories</h2>
         <p>Create collections to keep related stories together and easily find them later.</p>
-        <button type="button" disabled>
+        <button type="button" data-create-collection aria-haspopup="dialog">
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
                  stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>
             Create your first collection
@@ -49,20 +49,27 @@
     <div class="collection-grid"></div>
     <template id="collection-card">
         <article class="collection-card">
+            <div class="collection-preview" aria-hidden="true">
+                <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 9V8a2 2 0 0 0-2-2h-7L8 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-1.5l2-7.5H6a2 2 0 0 0-2 1.5L2.5 19"/>
+                </svg>
+            </div>
             <header>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg class="collection-folder" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
                     <path d="M2 8V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
                 </svg>
-                <button type="button" disabled>
+                <div class="collection-identity">
+                    <h2></h2>
+                    <span></span>
+                </div>
+                <button type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="collection-menu">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>
                     </svg>
                 </button>
             </header>
-            <h2></h2>
-            <p></p>
-            <span></span>
         </article>
     </template>
 </div>

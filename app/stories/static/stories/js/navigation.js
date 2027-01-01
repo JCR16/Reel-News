@@ -4,6 +4,8 @@ const profileToggle = document.getElementById("feed-profile-toggle");
 const profilePopup = document.getElementById("feed-profile-popup");
 
 if (profileToggle && profilePopup) {
+    const clickedOutside = window.trackBackdrop(target =>
+        !profilePopup.hidden && !profilePopup.contains(target) && !profileToggle.contains(target));
     function setProfileOpen(open) {
         profileToggle.setAttribute("aria-expanded", String(open));
         profilePopup.hidden = !open;
@@ -15,7 +17,7 @@ if (profileToggle && profilePopup) {
 
     document.addEventListener("click", (event) => {
         if (!profilePopup.hidden && !profilePopup.contains(event.target) &&
-            !profileToggle.contains(event.target)) {
+            !profileToggle.contains(event.target) && (!event.detail || clickedOutside())) {
             setProfileOpen(false);
         }
     });
@@ -30,7 +32,9 @@ if (profileToggle && profilePopup) {
 }
 
 for (const picker of document.querySelectorAll(".saved-picker")) {
+    const clickedOutside = window.trackBackdrop(target => picker.open && !picker.contains(target));
     function closeOutside(event) {
+        if (event.type === "click" && event.detail && !clickedOutside()) return;
         if (!picker.contains(event.target)) picker.open = false;
     }
     document.addEventListener("click", closeOutside);
