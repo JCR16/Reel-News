@@ -46,11 +46,11 @@
         const previous = read("position", user);
         const state = current?.user === user ? current : previous;
         if (state?.query === location.search && Number.isFinite(state.top)) {
-            page.scrollTop = state.top;
+            window.scrollTo(0, state.top);
         }
     }
     function save() {
-        const state = { user, query: location.search, top: page.scrollTop };
+        const state = { user, query: location.search, top: window.scrollY };
         history.replaceState({ ...history.state, savedStories: state }, "");
         // Return links use the latest grouping choice independently of the search.
         const returnUrl = new URL(location.href);
@@ -164,6 +164,20 @@
     const grouping = page.querySelector(".saved-group");
     const toggleGroups = page.querySelector(".saved-toggle-groups");
     const groupField = form.elements.group;
+    const navigation = document.querySelector(".navigation-pill");
+    // Keep anchored menus clear of the fixed pill while the backdrop locks page scrolling.
+    function fitOpenMenu() {
+        const menu = page.querySelector(".saved-picker[open] .saved-picker-options");
+        if (!menu || !navigation) return;
+        const available = navigation.getBoundingClientRect().top - menu.getBoundingClientRect().top - 8;
+        if (available < 120) window.scrollBy(0, 120 - available);
+        menu.style.setProperty("--saved-menu-space", `${Math.max(120, available)}px`);
+    }
+    for (const menu of page.querySelectorAll(".saved-picker")) {
+        menu.addEventListener("toggle", fitOpenMenu);
+    }
+    window.addEventListener("resize", fitOpenMenu);
+
     const groupOptions = [...grouping.querySelectorAll("[data-group]")];
     const collapsed = new Set();
 

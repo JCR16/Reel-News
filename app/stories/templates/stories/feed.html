@@ -29,7 +29,7 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-groups-v7">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-scroll-v1">
     {% if saved_only %}
         <script src="{% static 'stories/js/saved-group-visibility.js' %}?v=saved-preferences-v1" defer></script>
     {% endif %}

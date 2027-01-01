@@ -10,45 +10,41 @@
 }
 
 html.saved-stories-document {
-  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
+  height: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8495a9 transparent;
+  scroll-padding-bottom: var(--navigation-clearance);
+  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%) fixed;
 }
 
 .saved-stories-page {
-  --saved-scroll-track: #0f1528;
-  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
-  background-attachment: fixed;
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+  background: transparent;
 }
 
-.saved-stories-page::before,
-.saved-stories-page::after {
-  position: fixed;
-  inset-block: 0;
-  inline-size: 8px;
-  background: var(--saved-scroll-track);
-  pointer-events: none;
-  content: "";
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-picker[open]) {
+  overflow-y: hidden;
 }
 
-.saved-stories-page::before {
-  inset-inline-start: max(0px, calc((100% - 768px) / 2));
-}
-
-.saved-stories-page::after {
-  inset-inline-end: max(0px, calc((100% - 768px) / 2));
+.saved-stories-page :is(.saved-picker-options, .scope-options, .feed-profile-popup) {
+  overscroll-behavior: contain;
 }
 
 .saved-stories {
   position: relative;
   z-index: 1;
   width: min(100%, 768px);
-  height: 100svh;
   margin-inline: auto;
-  padding: 16px 16px var(--navigation-clearance);
-  overflow-y: auto;
-  scrollbar-gutter: stable both-edges;
-  scrollbar-width: thin;
-  scrollbar-color: #8495a9 var(--saved-scroll-track);
+  /* Include the former thin scrollbar gutters in the desktop inset. */
+  padding: 16px 26px var(--navigation-clearance);
   color: #e7e9ec;
+}
+
+@media (pointer: coarse) {
+  .saved-stories { padding-inline: 16px; }
 }
 
 .saved-stories h1 {
@@ -429,6 +425,8 @@ html.saved-stories-document {
   top: calc(100% + 6px);
   box-sizing: border-box;
   width: min(270px, 100vw - 56px);
+  max-height: var(--saved-menu-space, 100dvh);
+  overflow-y: auto;
   padding: 6px;
   box-shadow: 0 8px 24px #0005;
 }
@@ -484,8 +482,7 @@ html.saved-stories-document {
 
 .saved-group .saved-picker-options {
   width: min(210px, 100vw - 56px);
-  max-height: 50svh;
-  overflow-y: auto;
+  max-height: min(50svh, var(--saved-menu-space, 100dvh));
 }
 
 .saved-group button {
