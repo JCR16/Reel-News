@@ -7,7 +7,7 @@
 html.saved-stories-document:has(
   #filters-popup:not([hidden]),
   .saved-scope[open],
-  .saved-sort[open]
+  .saved-picker[open]
 )::before {
   position: fixed;
   inset: 0;
@@ -20,17 +20,17 @@ html.saved-stories-document:has(
   content: "";
 }
 
-html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open]) .saved-stories {
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-picker[open]) .saved-stories {
   z-index: auto;
 }
 
-html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open])
-  :is(.saved-scope, .saved-sort):not([open]) {
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-picker[open])
+  :is(.saved-scope, .saved-picker):not([open]) {
   z-index: 102;
 }
 
-html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-sort[open])
-  :is(.saved-scope[open], .saved-sort[open], .navigation-pill) {
+html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open], .saved-picker[open])
+  :is(.saved-scope[open], .saved-picker[open], .navigation-pill) {
   z-index: 103;
 }
 

@@ -81,6 +81,86 @@ class SavedSearchTests(PublicStoryTestCase):
             userid=self.reader, storyid_id=2,
         ).update(datecreated=now - timedelta(days=40))
 
+    def grouped_ids(self, key, query="", **params):
+        response = self.search(query, group=key, **params)
+        groups = response.context["grouping"]["groups"]
+        self.assertContains(response, 'class="saved-section" open', count=len(groups))
+        return [(group["name"], [story["id"] for story in group["stories"]]) for group in groups]
+
+    def test_section_identity_survives_renaming_search_sort_and_saved_filters(self):
+        topic = self.topic_ids[0]
+        identifier = f'data-group-id="topic:{topic}"'
+        self.assertContains(self.search("", group="topic"), identifier, count=1)
+        Tag.objects.using(self.stories.db).filter(pk=topic).update(name="Climate")
+        response = self.search("Ocean", group="topic", direction="desc", topic=topic, filter_set=7)
+        self.assertContains(response, identifier, count=1)
+        self.assertContains(response, "<strong>Climate</strong>")
+        self.assertContains(response, 'name="group" value="topic"')
+        self.assertContains(response, 'name="filter_set" value="7"')
+        self.assertNotContains(self.search("Arctic", group="topic"), identifier)
+        self.assertContains(self.search("", group="topic"), identifier)
+
+    def test_same_named_tags_keep_one_identity_across_filtered_results(self):
+        duplicate = Tag.objects.using(self.stories.db).create(name="Biodiversity")
+        StoryTag.objects.using(self.stories.db).create(storyid_id=2, tagid=duplicate)
+        for query in ("", "Ocean", "Arctic"):
+            response = self.search(query, group="tag")
+            self.assertContains(response, f'data-group-id="tag:{self.tag_ids[0]}"', count=1)
+            self.assertNotContains(response, f'data-group-id="tag:{duplicate.pk}"')
+
+    def test_section_identifiers_are_scoped_to_the_grouping_method(self):
+        self.set_date_test_timestamps(datetime(2026, 2, 15, 12, tzinfo=datetime_timezone.utc))
+        for method in ("publication_date", "last_updated", "date_saved"):
+            self.assertContains(self.search("", group=method), f'data-group-id="{method}:2026-02"')
+        self.assertContains(self.search("", group="status"), 'data-group-id="status:Published"')
+        StoryTag.objects.using(self.stories.db).filter(storyid_id=1).delete()
+        for method in ("tag", "topic"):
+            self.assertContains(self.search("", group=method), f'data-group-id="{method}:missing"')
+
+    def test_group_memberships_keep_unique_total_and_sort_within_each_section(self):
+        StoryTag.objects.using(self.stories.db).create(storyid_id=2, tagid_id=self.topic_ids[0])
+        self.assertEqual(self.grouped_ids("topic"), [
+            ("Environment", [2, 1]), ("Environmental policy", [1]), ("Technology", [2]),
+        ])
+        response = self.search("", group="topic", direction="desc")
+        self.assertContains(response, "2 saved stories")
+        self.assertContains(response, 'class="saved-stories-card"', count=4)
+        self.assertEqual(self.grouped_ids("topic", direction="desc")[0], ("Environment", [1, 2]))
+        self.assertEqual(self.grouped_ids("topic", "ocean", topic=self.topic_ids[0]), [
+            ("Environment", [1]), ("Environmental policy", [1]),
+        ])
+
+    def test_group_tags_and_status_respect_filters_and_missing_values(self):
+        assignments = StoryTag.objects.using(self.stories.db)
+        assignments.create(storyid_id=1, tagid_id=self.tag_ids[1])
+        assignments.filter(storyid_id=2, tagid_id=self.tag_ids[1]).delete()
+        self.assertEqual(self.grouped_ids("tag"), [
+            ("Biodiversity", [1]), ("Testing", [1]), ("Uncategorized", [2]),
+        ])
+        self.assertEqual(self.grouped_ids("status"), [("Active", [1]), ("Archived", [2])])
+        self.assertEqual(self.grouped_ids("status", story_status="archived"), [("Archived", [2])])
+        self.assertEqual(self.grouped_ids("topic", "no such story"), [])
+        for key in ("", "invalid"):
+            response = self.search("", group=key)
+            self.assertNotContains(response, 'class="saved-section"')
+            self.assertContains(response, 'class="saved-stories-grid"', count=1)
+
+    def test_month_groups_use_public_dates_and_bookmark_date(self):
+        now = datetime(2026, 2, 15, 12, tzinfo=datetime_timezone.utc)
+        self.set_date_test_timestamps(now)
+        self.revisions.filter(storyid_id=1, revisionnum=1).update(
+            datecreated=now - timedelta(days=80),
+        )
+        self.revisions.filter(storyid_id=1, revisionnum=2).update(status="Published", datecreated=now)
+        self.stories.filter(storyid=1).update(publishedrevisionnum=2)
+        self.assertEqual(self.grouped_ids("publication_date"), [
+            ("January 2026", [2]), ("November 2025", [1]),
+        ])
+        for key in ("date_saved", "last_updated"):
+            self.assertEqual(self.grouped_ids(key), [("February 2026", [1]), ("January 2026", [2])])
+        self.revisions.filter(storyid_id=1, revisionnum=2).update(datecreated=None)
+        self.assertEqual(self.grouped_ids("last_updated"), [("January 2026", [2]), ("Uncategorized", [1])])
+
     def test_scopes_only_match_the_selected_field(self):
         terms = {"headline": "cEaN", "summary": "RAL re", "topic": "vIron", "tag": "diVers", "publisher": "LY jou"}
         for scope in terms:
@@ -122,7 +202,7 @@ class SavedSearchTests(PublicStoryTestCase):
         for query in ("research", "   "):
             response = self.search(query)
             self.assertEqual([row["id"] for row in response.context["stories"]], [2, 1])
-        self.assertContains(response, "2 stories")
+        self.assertContains(response, "2 saved stories")
         self.assertContains(response, 'name="direction" value="asc"')
         self.assertContains(response, 'name="sort" value="headline"')
         self.assertContains(response, 'href="?filter=saved&amp;sort=headline&amp;direction=asc"')

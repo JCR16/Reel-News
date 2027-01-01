@@ -1,8 +1,9 @@
 (() => {
     const storageKey = (kind, user) => `reelNews.saved.${kind}.${user}`;
+    const storageFor = kind => kind === "position" ? sessionStorage : localStorage;
     function read(kind, user) {
         try {
-            const storage = kind === "recent" ? localStorage : sessionStorage;
+            const storage = storageFor(kind);
             return JSON.parse(storage.getItem(storageKey(kind, user)));
         } catch {
             return null;
@@ -10,7 +11,7 @@
     }
     function write(kind, user, value) {
         try {
-            const storage = kind === "recent" ? localStorage : sessionStorage;
+            const storage = storageFor(kind);
             storage.setItem(storageKey(kind, user), JSON.stringify(value));
         } catch {
             // Browser storage is optional.
@@ -23,12 +24,13 @@
     function updateLinks() {
         for (const { link, fallback } of links) {
             const state = read("position", link.dataset.savedReturn);
-            let url = fallback;
+            const url = new URL(fallback);
             if (typeof state?.query === "string" &&
                 new URLSearchParams(state.query).get("filter") === "saved") {
-                url = new URL(fallback);
                 url.search = state.query;
             }
+            const group = read("group", link.dataset.savedReturn);
+            if (typeof group === "string" && group) url.searchParams.set("group", group);
             link.href = url.href;
         }
     }
@@ -50,7 +52,10 @@
     function save() {
         const state = { user, query: location.search, top: page.scrollTop };
         history.replaceState({ ...history.state, savedStories: state }, "");
-        write("position", user, state);
+        // Return links use the latest grouping choice independently of the search.
+        const returnUrl = new URL(location.href);
+        returnUrl.searchParams.delete("group");
+        write("position", user, { ...state, query: returnUrl.search });
     }
     window.addEventListener("pageshow", () => {
         restore();
@@ -155,14 +160,91 @@
         }
     }
 
+    const results = page.querySelector(".saved-results");
+    const grouping = page.querySelector(".saved-group");
+    const toggleGroups = page.querySelector(".saved-toggle-groups");
+    const groupField = form.elements.group;
+    const groupOptions = [...grouping.querySelectorAll("[data-group]")];
+    const collapsed = new Set();
+
+    function restoreSections() {
+        for (const section of results.querySelectorAll(".saved-section")) {
+            section.open = !collapsed.has(section.dataset.groupId);
+        }
+        updateToggle();
+    }
+
+    function rememberSections(sections) {
+        let changed = false;
+        for (const section of sections) {
+            const id = section.dataset.groupId;
+            const isCollapsed = !section.open;
+            if (collapsed.has(id) === isCollapsed) continue;
+            if (isCollapsed) collapsed.add(id);
+            else collapsed.delete(id);
+            changed = true;
+        }
+        if (changed) write("collapsed", user, [...collapsed]);
+    }
+
+    function updateToggle() {
+        toggleGroups.hidden = groupField.disabled;
+        toggleGroups.disabled = !results.querySelector(".saved-section");
+        toggleGroups.textContent = results.querySelector(".saved-section[open]") ? "Collapse all" : "Expand all";
+    }
+    results.addEventListener("toggle", event => {
+        if (!event.target.matches(".saved-section")) return;
+        rememberSections([event.target]);
+        updateToggle();
+    }, true);
+    toggleGroups.addEventListener("click", () => {
+        const expand = !results.querySelector(".saved-section[open]");
+        const sections = results.querySelectorAll(".saved-section");
+        for (const section of sections) section.open = expand;
+        rememberSections(sections);
+        updateToggle();
+    });
+    function selectGroup(option) {
+        if (groupField.value === option.dataset.group) return;
+        groupField.value = option.dataset.group;
+        groupField.disabled = !groupField.value;
+        grouping.querySelector("strong").textContent = option.textContent;
+        for (const button of groupOptions) {
+            button.setAttribute("aria-pressed", String(button === option));
+        }
+        refreshResults(null, true);
+    }
+    grouping.addEventListener("click", event => {
+        const option = event.target.closest("[data-group]");
+        if (!option) return;
+        grouping.open = false;
+        grouping.querySelector("summary").focus();
+        write("group", user, option.dataset.group);
+        selectGroup(option);
+    });
+
+    function restoreGrouping() {
+        const saved = read("collapsed", user);
+        if (Array.isArray(saved)) {
+            collapsed.clear();
+            for (const id of saved) if (typeof id === "string") collapsed.add(id);
+        }
+        restoreSections();
+        const key = read("group", user);
+        const option = groupOptions.find(button => button.dataset.group === key);
+        if (option) selectGroup(option);
+    }
+
     // Keep the picker and keyboard focus in place while Django renders matching cards.
     let pending;
-    async function refreshResults(filters = null) {
+    async function refreshResults(filters = null, groupingOnly = false) {
         pending?.abort();
         const controller = new AbortController();
         pending = controller;
         const url = new URL(location.href);
         const formData = new FormData(form);
+        url.searchParams.delete("group");
+        if (groupingOnly) formData.set("q", input.defaultValue);
         for (const [name, value] of formData) {
             if (name !== "topic" && name !== "tag") url.searchParams.set(name, value);
         }
@@ -196,8 +278,7 @@
         }
         url.searchParams.delete("story_status");
         if (storyStatus !== "all") url.searchParams.append("story_status", storyStatus);
-        const grid = page.querySelector(".saved-stories-grid");
-        grid.setAttribute("aria-busy", "true");
+        results.setAttribute("aria-busy", "true");
         try {
             const response = await fetch(url, { signal: controller.signal });
             const html = new DOMParser().parseFromString(await response.text(), "text/html");
@@ -207,13 +288,14 @@
                 location.assign(url);
                 return;
             }
-            grid.replaceChildren(...next.querySelector(".saved-stories-grid").children);
-            page.querySelector(".saved-heading span").textContent = next.querySelector(".saved-heading span").textContent;
+            results.replaceChildren(...next.querySelector(".saved-results").children);
+            restoreSections();
+            page.querySelector(".saved-count").textContent = next.querySelector(".saved-count").textContent;
             const currentFilters = page.querySelector(".saved-active-filters");
             const nextFilters = next.querySelector(".saved-active-filters");
             if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);
             else if (currentFilters) currentFilters.remove();
-            else if (nextFilters) page.querySelector(".saved-tools").after(nextFilters);
+            else if (nextFilters) page.querySelector(".saved-results-bar").before(nextFilters);
             setFilterFields(
                 url.searchParams.getAll("topic"),
                 url.searchParams.getAll("tag"),
@@ -225,16 +307,16 @@
                 const links = next.querySelectorAll(selector);
                 page.querySelectorAll(selector).forEach((link, i) => link.href = links[i].href);
             }
-            grid.dispatchEvent(new CustomEvent("saved-results", { bubbles: true }));
+            results.dispatchEvent(new CustomEvent("saved-results", { bubbles: true }));
             history.replaceState(history.state, "", url);
             input.defaultValue = url.searchParams.get("q");
             save();
             updateLinks();
-            remember(input.defaultValue.trim());
+            if (!groupingOnly) remember(input.defaultValue.trim());
         } catch (error) {
             if (!controller.signal.aborted) location.assign(url);
         } finally {
-            if (pending === controller) grid.removeAttribute("aria-busy");
+            if (pending === controller) results.removeAttribute("aria-busy");
         }
     }
     document.addEventListener("saved-filters-change", event => {
@@ -243,6 +325,10 @@
         refreshResults(event.detail);
     });
     window.addEventListener("pagehide", () => pending?.abort());
+    restoreGrouping();
+    window.addEventListener("pageshow", event => {
+        if (event.persisted) restoreGrouping();
+    });
     choices.forEach(button => button.addEventListener("click", () => {
         const key = button.dataset.scope;
         const selected = new Set(scope.value.split(","));

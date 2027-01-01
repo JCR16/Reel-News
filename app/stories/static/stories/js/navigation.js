@@ -29,17 +29,16 @@ if (profileToggle && profilePopup) {
     });
 }
 
-const savedSort = document.querySelector(".saved-sort");
-if (savedSort) {
+for (const picker of document.querySelectorAll(".saved-picker")) {
     function closeOutside(event) {
-        if (!savedSort.contains(event.target)) savedSort.open = false;
+        if (!picker.contains(event.target)) picker.open = false;
     }
     document.addEventListener("click", closeOutside);
     document.addEventListener("focusin", closeOutside);
-    savedSort.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && savedSort.open) {
-            savedSort.open = false;
-            savedSort.querySelector("summary").focus();
+    picker.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && picker.open) {
+            picker.open = false;
+            picker.querySelector("summary").focus();
         }
     });
 }

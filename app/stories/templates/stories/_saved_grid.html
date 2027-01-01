@@ -1,0 +1,43 @@
+    <div class="saved-stories-grid">
+        {% for story in stories %}
+            <article class="saved-stories-card">
+                {% if story.image %}
+                    <img src="{{ story.image }}" alt="" width="360" height="105" loading="lazy">
+                {% else %}
+                    <div class="saved-stories-image-placeholder" aria-hidden="true"></div>
+                {% endif %}
+                <div class="saved-stories-content">
+                    {% url "story_detail" story.id as story_url %}
+                    <h2><a href="{{ story_url }}?from=saved">{{ story.headline }}</a></h2>
+                    <div class="saved-stories-meta">
+                        {% include "stories/_story_metadata.html" with story=story only %}
+                        {% if story.saved_date %}
+                            <p>Saved <time datetime="{{ story.saved_date|date:'Y-m-d' }}">{{ story.saved_date|date:"M j, Y" }}</time></p>
+                        {% endif %}
+                    </div>
+                    {% include "stories/_bookmark_button.html" with story_id=story.id bookmarked=story.bookmarked only %}
+                    {% include "stories/_share_button.html" with share_url=story_url only %}
+                </div>
+            </article>
+        {% empty %}
+            {% if search_query or filters_active %}
+                <p class="saved-stories-empty">
+                    {% if search_query and filters_active %}
+                        No saved stories match “{{ search_query }}” with the selected filters.
+                    {% elif search_query %}
+                        No saved stories match “{{ search_query }}”.
+                    {% else %}
+                        No saved stories match the selected filters.
+                    {% endif %}
+                    {% if filters_active %}
+                        <button type="button" data-clear-active-filters>Clear active filters</button>
+                    {% endif %}
+                    {% if search_query %}
+                        <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}">Clear search</a>
+                    {% endif %}
+                </p>
+            {% else %}
+                <p class="saved-stories-empty">Bookmark a story to find it here.</p>
+            {% endif %}
+        {% endfor %}
+    </div>

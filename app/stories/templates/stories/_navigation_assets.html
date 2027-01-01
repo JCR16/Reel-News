@@ -4,12 +4,12 @@
 {% endif %}
 <link rel="stylesheet" href="{% static 'stories/css/navigation.css' %}">
 <script src="{% static 'stories/js/feed-session.js' %}" defer></script>
-<script src="{% static 'stories/js/navigation.js' %}" defer></script>
+<script src="{% static 'stories/js/navigation.js' %}?v=saved-groups-v5" defer></script>
 {% if not feed_unavailable and user.is_authenticated %}
-<script src="{% static 'stories/js/saved-search.js' %}?v=scope-done-v1" defer></script>
+<script src="{% static 'stories/js/saved-search.js' %}?v=saved-preferences-v1" defer></script>
 {% endif %}
 {% if filters_enabled %}
-<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=popup-backdrop-v1">
+<link rel="stylesheet" href="{% static 'stories/css/filters-popup.css' %}?v=saved-groups-v5">
 <script src="{% static 'stories/js/filters-popup.js' %}?v=filter-search-v1" defer></script>
 <script src="{% static 'stories/js/saved-filter-sets.js' %}?v=saved-filter-sets-v4" defer></script>
 {% endif %}

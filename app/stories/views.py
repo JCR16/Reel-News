@@ -12,6 +12,7 @@ from django.http import Http404
 from django.views.defaults import page_not_found
 from django.shortcuts import render, get_object_or_404
 from .models import Story, StoryRevision, RevisionArticle, Tag
+from .services.saved_grouping import GROUP_OPTIONS, group_saved_stories
 from .services.saved_search import (
     DATE_FILTER_OPTIONS,
     STORY_STATUS_OPTIONS,
@@ -115,6 +116,12 @@ def feed(request):
             or date_ranges
             or (story_status_state and story_status_state["active"])
         )
+        if saved_only:
+            sorting = _sort_saved(stories, request.GET)
+            group = request.GET.get("group", "")
+            if group not in GROUP_OPTIONS:
+                group = ""
+            groups = group_saved_stories(stories, group, filter_choices)
         total = (
             get_bookmarks(request.user).filter(Exists(published_bookmark_revisions())).count()
             if query or filters_active else len(stories)
@@ -132,7 +139,10 @@ def feed(request):
             "selected": SCOPES[scopes[0]] if len(scopes) == 1 else SCOPES["all"],
         }
         context["saved_total"] = total
-        context["sorting"] = _sort_saved(stories, request.GET)
+        context["sorting"] = sorting
+        context["grouping"] = {
+            "key": group, "label": GROUP_OPTIONS[group], "options": GROUP_OPTIONS, "groups": groups,
+        }
         context["filter_choices"] = filter_choices
         context["selected_filter_ids"] = selected_filter_ids
         context["date_filter_options"] = DATE_FILTER_OPTIONS
@@ -254,6 +264,7 @@ def _load_feed_stories(
         }
         if saved_only:
             entry["saved_date"] = saved_date
+            entry["status"] = story.status
         results.append(entry)
 
     if not saved_only:

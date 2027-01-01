@@ -4,18 +4,12 @@ Reel News team: Renders saved-story cards and their empty state.
 Template integration: Django (BSD-3-Clause), https://github.com/django/django/blob/main/LICENSE
 {% endcomment %}<main class="saved-stories" data-saved-user="{{ request.user.pk|default_if_none:'' }}" aria-labelledby="saved-stories-title">
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
-    <div class="saved-heading" aria-live="polite">
-        <h1 id="saved-stories-title">Saved Stories</h1>
-        {% if search_query or filters_active %}
-            <span>{{ stories|length }} of {{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
-        {% else %}
-            <span>{{ stories|length }} stor{{ stories|length|pluralize:"y,ies" }}</span>
-        {% endif %}
-    </div>
+    <h1 id="saved-stories-title">Saved Stories</h1>
     {% if sorting %}
     <div class="saved-tools">
     <form class="saved-search" role="search" method="get" action="{% url 'feed' %}">
         <input type="hidden" name="filter" value="saved">
+        <input type="hidden" name="group" value="{{ grouping.key }}"{% if not grouping.key %} disabled{% endif %}>
         <input type="hidden" name="sort" value="{{ sorting.key }}">
         <input type="hidden" name="direction" value="{{ sorting.direction }}">
         {% if saved_filter_set_id %}<input type="hidden" name="filter_set" value="{{ saved_filter_set_id }}">{% endif %}
@@ -68,7 +62,7 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
             </div>
         </details>
     </form>
-    <details class="saved-sort">
+    <details class="saved-picker saved-sort">
         <summary aria-label="Sort saved stories by {{ sorting.label }}, {{ sorting.order }}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -78,7 +72,7 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
                  stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
         </summary>
-        <div class="saved-sort-options">
+        <div class="saved-picker-options saved-sort-options">
             {% for key, option in sorting.options.items %}
                 <div role="group" aria-label="{{ option.0 }}">
                     <strong>{{ option.0 }}</strong>
@@ -155,47 +149,78 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
         <button type="button" class="saved-filter-clear-all" data-clear-active-filters>Clear all</button>
     </div>
     {% endif %}
-    <div class="saved-stories-grid">
-        {% for story in stories %}
-            <article class="saved-stories-card">
-                {% if story.image %}
-                    <img src="{{ story.image }}" alt="" width="360" height="105" loading="lazy">
-                {% else %}
-                    <div class="saved-stories-image-placeholder" aria-hidden="true"></div>
-                {% endif %}
-                <div class="saved-stories-content">
-                    {% url "story_detail" story.id as story_url %}
-                    <h2><a href="{{ story_url }}?from=saved">{{ story.headline }}</a></h2>
-                    <div class="saved-stories-meta">
-                        {% include "stories/_story_metadata.html" with story=story only %}
-                        {% if story.saved_date %}
-                            <p>Saved <time datetime="{{ story.saved_date|date:'Y-m-d' }}">{{ story.saved_date|date:"M j, Y" }}</time></p>
-                        {% endif %}
-                    </div>
-                    {% include "stories/_bookmark_button.html" with story_id=story.id bookmarked=story.bookmarked only %}
-                    {% include "stories/_share_button.html" with share_url=story_url only %}
-                </div>
-            </article>
-        {% empty %}
+    <div class="saved-results-bar">
+        <div class="saved-count" aria-live="polite">
             {% if search_query or filters_active %}
-                <p class="saved-stories-empty">
-                    {% if search_query and filters_active %}
-                        No saved stories match “{{ search_query }}” with the selected filters.
-                    {% elif search_query %}
-                        No saved stories match “{{ search_query }}”.
-                    {% else %}
-                        No saved stories match the selected filters.
-                    {% endif %}
-                    {% if filters_active %}
-                        <button type="button" data-clear-active-filters>Clear active filters</button>
-                    {% endif %}
-                    {% if search_query %}
-                        <a href="{% querystring q=None filter='saved' sort=sorting.key direction=sorting.direction %}">Clear search</a>
-                    {% endif %}
-                </p>
+                <span>{{ stories|length }} of {{ saved_total }} stor{{ saved_total|pluralize:"y,ies" }}</span>
             {% else %}
-                <p class="saved-stories-empty">Bookmark a story to find it here.</p>
+                <span>{{ stories|length }} saved stor{{ stories|length|pluralize:"y,ies" }}</span>
             {% endif %}
+        </div>
+        {% if sorting %}
+        <div class="saved-display-controls">
+            <button type="button" class="saved-toggle-groups" {% if not grouping.key %}hidden{% endif %}
+                    {% if not stories %}disabled{% endif %}>Collapse all</button>
+            <details class="saved-picker saved-group">
+                <summary>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+                        <path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>
+                    </svg>
+                    <span>Group by</span>
+                    <span class="saved-group-value">
+                        <strong>{{ grouping.label }}</strong>
+                        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                             stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                    </span>
+                </summary>
+                <div class="saved-picker-options" role="group" aria-label="Group by">
+                    {% for key, label in grouping.options.items %}
+                        <button type="button" data-group="{{ key }}" aria-pressed="{% if grouping.key == key %}true{% else %}false{% endif %}">{{ label }}</button>
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+        {% endif %}
+    </div>
+    <div class="saved-results">
+        {% for group in grouping.groups %}
+            <details class="saved-section" open data-group-id="{{ grouping.key }}:{{ group.id }}">
+                <summary>
+                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                         stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                    <strong>{{ group.name }}</strong>
+                    <span>{{ group.stories|length }} stor{{ group.stories|length|pluralize:"y,ies" }}</span>
+                </summary>
+                {% include "stories/_saved_grid.html" with stories=group.stories %}
+                {% if group.stories|length > 2 %}
+                    <div class="saved-visibility" hidden>
+                        <p role="status"></p>
+                        <div>
+                            <button type="button" data-reveal="less" aria-label="Show less in {{ group.name }}">
+                                <svg viewBox="0 0 20 20" aria-hidden="true">
+                                    <path d="m5 10 5-5 5 5"/>
+                                    <path d="m5 15 5-5 5 5" opacity=".45"/>
+                                </svg>
+                                Less
+                            </button>
+                            <button type="button" data-reveal="more" aria-label="Show more in {{ group.name }}">
+                                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                                More
+                            </button>
+                            <button type="button" data-reveal="all" aria-label="Show all in {{ group.name }}">
+                                <svg viewBox="0 0 20 20" aria-hidden="true">
+                                    <path d="m5 5 5 5 5-5" opacity=".45"/>
+                                    <path d="m5 10 5 5 5-5"/>
+                                </svg>
+                                All
+                            </button>
+                        </div>
+                    </div>
+                {% endif %}
+            </details>
+        {% empty %}
+            {% include "stories/_saved_grid.html" %}
         {% endfor %}
     </div>
 </main>
