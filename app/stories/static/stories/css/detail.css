@@ -78,6 +78,10 @@ body.detail-page {
   position: relative;
 }
 
+.story-image-frame + .story-overview {
+  margin-block-start: 8px;
+}
+
 .story-image {
   display: block;
   width: 100%;
@@ -840,7 +844,7 @@ body.detail-page {
   height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
-  background: #0a1118;
+  background: #142130;
   color: inherit;
 }
 
