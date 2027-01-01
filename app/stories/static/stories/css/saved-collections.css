@@ -1,0 +1,158 @@
+/* Saved Stories shares the Filters / Sets segmented tabs and picker menus. */
+.saved-tabs {
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.saved-tabs button { min-height: 42px; }
+.saved-tabs button[aria-selected="false"]:hover { background: #233749; }
+.saved-tabs button:focus-visible,
+#collections-panel button:focus-visible {
+  outline: 2px solid #75b6ff;
+  outline-offset: 1px;
+}
+
+#collections-panel {
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+
+.collection-search input:placeholder-shown + button { display: none; }
+.collection-sort summary strong { font-weight: inherit; }
+.collection-results-bar { color: #aec4d6; }
+.collection-count { line-height: 36px; }
+
+.collection-new:not([hidden]),
+.collection-empty button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-weight: 500;
+  color: #c4def7;
+  background: #254562;
+  border: 1px solid #486f92;
+  border-radius: 20px;
+  padding: 0 10px;
+  min-height: 36px;
+}
+
+.collection-empty {
+  text-align: center;
+  padding: 20px 8px;
+  color: #b5c6d9;
+}
+
+.collection-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto;
+  border: 1px dashed #5980a5;
+  border-radius: 16px;
+  background: rgb(117 182 255 / 8%);
+  color: #91caff;
+}
+
+.collection-empty h2 {
+  margin: 14px 0 8px;
+  color: #f4f7fb;
+  font: 700 22px/1.3 var(--sans);
+  letter-spacing: -0.3px;
+}
+
+.collection-empty p { margin: 0 auto 14px; font: inherit; }
+.collection-empty button {
+  min-height: 46px;
+  padding-inline: 16px;
+  border: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: #305b87;
+  font-weight: 600;
+}
+
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  height: 156px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #1b2534;
+  color: #bdccdc;
+}
+
+.collection-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  color: #75b6ff;
+}
+
+.collection-card button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #b5c6d9;
+}
+
+.collection-card h2 {
+  margin: 10px 0 4px;
+  color: #f4f7fb;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.collection-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font: inherit;
+}
+
+.collection-card > span { margin-top: auto; }
+.collection-state { padding: 28px 0; text-align: center; color: #bdccdc; }
+.collection-state button {
+  border: none;
+  background: transparent;
+  color: #91caff;
+  font: inherit;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .collection-grid { grid-template-columns: minmax(0, 1fr); }
+  .saved-tabs { font-size: 13px; }
+  .saved-tabs button { padding-inline: 4px; }
+  .collection-empty h2 { font-size: 20px; }
+}
+
+@media (max-width: 380px) {
+  .saved-tabs button svg { display: none; }
+  .collection-new:not([hidden]) { padding-inline: 8px; font-size: 12px; }
+}

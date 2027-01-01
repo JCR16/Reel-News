@@ -81,6 +81,15 @@ class SavedSearchTests(PublicStoryTestCase):
             userid=self.reader, storyid_id=2,
         ).update(datecreated=now - timedelta(days=40))
 
+    def test_saved_tabs_keep_unfiltered_total_and_use_collections_api(self):
+        response = self.search("Ocean", group="topic")
+        self.assertContains(response, "1 of 2 stories")
+        self.assertContains(response, 'All stories <span class="filters-popup-tab-count">2</span>')
+        self.assertContains(response, 'aria-selected="true" aria-controls="stories-panel"')
+        self.assertContains(response, 'aria-selected="false" aria-controls="collections-panel"')
+        self.assertContains(response, 'data-url="/accounts/collections/" hidden')
+        self.assertContains(response, 'aria-label="Search collections"')
+
     def grouped_ids(self, key, query="", **params):
         response = self.search(query, group=key, **params)
         groups = response.context["grouping"]["groups"]

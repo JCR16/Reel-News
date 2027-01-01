@@ -16,7 +16,7 @@ html.saved-stories-document {
   scrollbar-width: thin;
   scrollbar-color: #8495a9 transparent;
   scroll-padding-bottom: var(--navigation-clearance);
-  background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%) fixed;
+  background: #0f1528 linear-gradient(180deg, #132f4d 10%, #0f1528 85%) fixed;
 }
 
 .saved-stories-page {
@@ -445,7 +445,13 @@ html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open]
 }
 
 .saved-picker strong { font-weight: 500; }
-.saved-sort a {
+.saved-sort button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.saved-sort :is(a, button) {
   padding: 12px 0;
   text-align: center;
   text-decoration: none;
@@ -453,7 +459,7 @@ html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open]
   border-radius: 8px;
 }
 .saved-picker :is(summary, a, button):hover { background: #29384b; }
-.saved-group button[aria-pressed="true"],
+.saved-picker button[aria-pressed="true"],
 .saved-sort a[aria-current] { color: white; background: #305572; }
 .saved-group summary,
 .saved-group summary:hover {
@@ -751,10 +757,6 @@ html.saved-stories-document:has(#filters-popup:not([hidden]), .saved-scope[open]
 }
 
 @media (max-width: 600px) {
-  .saved-stories {
-    background: linear-gradient(180deg, #132f4d 10%, #0f1528 85%);
-  }
-
   .saved-stories-content {
     --saved-action-size: 44px;
     --saved-action-inset: 8px;

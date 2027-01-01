@@ -29,8 +29,10 @@ External assets: verified Lucide icon matches and unresolved SVG sources are mar
     <!-- Reel News CSS -->
     <link rel="stylesheet" href="{% static 'stories/css/global.css' %}?v=topic-pill-contrast">
     {% include "stories/_navigation_assets.html" with feed_fonts=True filters_enabled=saved_only %}
-    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-scroll-v1">
+    <link rel="stylesheet" href="{% static 'stories/css/feed.css' %}?v=saved-tabs-v2">
     {% if saved_only %}
+        <link rel="stylesheet" href="{% static 'stories/css/saved-collections.css' %}?v=collection-tools-v2">
+        <script src="{% static 'stories/js/saved-collections.js' %}?v=collection-tools-v2" defer></script>
         <script src="{% static 'stories/js/saved-group-visibility.js' %}?v=saved-preferences-v1" defer></script>
     {% endif %}
     <!-- Bookmark interaction JavaScript -->

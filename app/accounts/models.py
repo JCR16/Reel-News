@@ -4,6 +4,9 @@
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Now
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 
 
 class Bookmark(models.Model):
@@ -45,6 +48,57 @@ class Bookmark(models.Model):
 
     def __str__(self):
         return f"User {self.userid_id} - Story {self.storyid_id}"
+
+
+class Collection(models.Model):
+    collectionid = models.AutoField(primary_key=True, db_column="collectionID")
+    userid = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        db_column="userID", related_name="collections",
+    )
+    name = models.CharField(max_length=80)
+    description = models.CharField(max_length=255, blank=True, null=True)
+    createdat = models.DateTimeField(auto_now_add=True, db_column="createdAt")
+    updatedat = models.DateTimeField(auto_now=True, db_column="updatedAt")
+
+    class Meta:
+        managed = False
+        db_table = "collection"
+
+    def __str__(self):
+        return self.name
+
+
+class CollectionBookmark(models.Model):
+    pk = models.CompositePrimaryKey("collectionid", "storyid")
+    collectionid = models.IntegerField(db_column="collectionID")
+    userid = models.IntegerField(db_column="userID")
+    storyid = models.IntegerField(db_column="storyID")
+    addedat = models.DateTimeField(auto_now_add=True, db_column="addedAt")
+
+    # The two existing composite foreign keys share userID. ForeignObject
+    # describes the joins without introducing surrogate keys or extra columns.
+    collection = models.ForeignObject(
+        Collection, on_delete=models.CASCADE, related_name="memberships",
+        from_fields=("collectionid", "userid"), to_fields=("collectionid", "userid"),
+    )
+    bookmark = models.ForeignObject(
+        Bookmark, on_delete=models.CASCADE, related_name="collection_memberships",
+        from_fields=("userid", "storyid"), to_fields=("userid", "storyid"),
+    )
+
+    class Meta:
+        managed = False
+        db_table = "collectionbookmark"
+
+
+@receiver(pre_delete, sender=Bookmark)
+def touch_collections_before_unbookmark(sender, instance, using, **kwargs):
+    # The membership rows disappear during cascading deletion.
+    ids = CollectionBookmark.objects.using(using).filter(
+        userid=instance.userid_id, storyid=instance.storyid_id,
+    ).values("collectionid")
+    Collection.objects.using(using).filter(userid_id=instance.userid_id, pk__in=ids).update(updatedat=Now())
 
 
 class SavedFilterSet(models.Model):

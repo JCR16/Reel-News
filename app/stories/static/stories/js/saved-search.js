@@ -40,8 +40,10 @@
     const page = document.querySelector(".saved-stories[data-saved-user]");
     const user = page?.dataset.savedUser;
     if (!user) return;
+    const storyPanel = page.querySelector("#stories-panel");
 
     function restore() {
+        if (storyPanel.hidden) return;
         const current = history.state?.savedStories;
         const previous = read("position", user);
         const state = current?.user === user ? current : previous;
@@ -50,7 +52,8 @@
         }
     }
     function save() {
-        const state = { user, query: location.search, top: window.scrollY };
+        const top = storyPanel.hidden ? history.state?.savedStories?.top ?? 0 : window.scrollY;
+        const state = { user, query: location.search, top };
         history.replaceState({ ...history.state, savedStories: state }, "");
         // Return links use the latest grouping choice independently of the search.
         const returnUrl = new URL(location.href);
@@ -305,6 +308,8 @@
             results.replaceChildren(...next.querySelector(".saved-results").children);
             restoreSections();
             page.querySelector(".saved-count").textContent = next.querySelector(".saved-count").textContent;
+            const total = "#stories-tab .filters-popup-tab-count";
+            page.querySelector(total).textContent = next.querySelector(total).textContent;
             const currentFilters = page.querySelector(".saved-active-filters");
             const nextFilters = next.querySelector(".saved-active-filters");
             if (currentFilters && nextFilters) currentFilters.replaceWith(nextFilters);

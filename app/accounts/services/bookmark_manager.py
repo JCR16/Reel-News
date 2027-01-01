@@ -16,6 +16,11 @@ def bookmark_story(user, story_id):
     Returns a tuple containing the Bookmark object and a
     boolean indicating whether a new bookmark was created.
     """
+    return ensure_bookmark(user, story_id)
+
+
+def ensure_bookmark(user, story_id, *, using=None):
+    """Get or create a bookmark within the caller's transaction on the same database."""
 
     # Only authenticated users can bookmark stories.
     if not user.is_authenticated:
@@ -23,7 +28,8 @@ def bookmark_story(user, story_id):
 
     # Lock the story to prevent concurrent editorial operations
     # from changing or deleting it during bookmark creation.
-    story = Story.objects.select_for_update().get(pk=story_id)
+    stories = Story.objects if using is None else Story.objects.using(using)
+    story = stories.select_for_update().get(pk=story_id)
 
     # Only published and archived stories can be bookmarked.
     if story.status not in ("Published", "Archived"):
@@ -34,7 +40,8 @@ def bookmark_story(user, story_id):
         raise ValueError("This story has no published revision.")
 
     # Return the existing bookmark if one already exists.
-    return Bookmark.objects.get_or_create(
+    bookmarks = Bookmark.objects if using is None else Bookmark.objects.using(using).select_for_update()
+    return bookmarks.get_or_create(
         userid=user,
         storyid=story,
     )

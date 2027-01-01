@@ -1,0 +1,68 @@
+<div id="collections-panel" role="tabpanel" aria-labelledby="collections-tab"
+     data-url="{% url 'collections' %}" hidden>
+    <div class="saved-tools collection-tools">
+        <div class="saved-search collection-search" role="search">
+            <button type="button" aria-label="Focus collection search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+            </button>
+            <input type="search" aria-label="Search collections" placeholder="Search collections…"
+                   autocomplete="off" enterkeyhint="search">
+            <button type="button" aria-label="Clear collection search">&times;</button>
+        </div>
+        <details class="saved-picker saved-sort collection-sort">
+            <summary>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 4v16m-3-3 3 3 3-3M10 5h12M10 10h8M10 15h4"/>
+                </svg>
+                <strong>Last updated</strong> <span>· Newest</span>
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                     stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+            </summary>
+            <div class="saved-picker-options saved-sort-options"></div>
+        </details>
+    </div>
+    <div class="saved-results-bar collection-results-bar">
+        <span class="collection-count" role="status"></span>
+        <button type="button" class="collection-new" disabled hidden>
+            {% include "stories/_folder_plus.html" with size=16 only %}
+            New collection
+        </button>
+    </div>
+    <div class="collection-empty" hidden>
+        <div class="collection-empty-icon">{% include "stories/_folder_plus.html" with size=32 only %}</div>
+        <h2>Organize your saved stories</h2>
+        <p>Create collections to keep related stories together and easily find them later.</p>
+        <button type="button" disabled>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                 stroke-width="2" aria-hidden="true"><path d="M10 3v14M3 10h14"/></svg>
+            Create your first collection
+        </button>
+    </div>
+    <div class="collection-state">
+        <p role="status">Loading collections…</p>
+        <button type="button" hidden>Try again</button>
+    </div>
+    <div class="collection-grid"></div>
+    <template id="collection-card">
+        <article class="collection-card">
+            <header>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 8V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20"/>
+                </svg>
+                <button type="button" disabled>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>
+                    </svg>
+                </button>
+            </header>
+            <h2></h2>
+            <p></p>
+            <span></span>
+        </article>
+    </template>
+</div>

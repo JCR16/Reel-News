@@ -43,6 +43,14 @@ urlpatterns = [
         views.saved_filter_set_detail,
         name="saved_filter_set_detail",
     ),
+    path("collections/", views.collections, name="collections"),
+    path("collections/<int:collection_id>/", views.collection_detail, name="collection_detail"),
+    path("collections/<int:collection_id>/stories/", views.collection_stories, name="collection_stories"),
+    path(
+        "collections/<int:collection_id>/stories/<int:story_id>/",
+        views.collection_story_detail,
+        name="collection_story_detail",
+    ),
 
     path("password-reset/",
          auth_views.PasswordResetView.as_view(

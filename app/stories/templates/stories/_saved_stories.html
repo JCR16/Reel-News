@@ -5,6 +5,19 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
 {% endcomment %}<main class="saved-stories" data-saved-user="{{ request.user.pk|default_if_none:'' }}" aria-labelledby="saved-stories-title">
     <a class="back-link" data-feed-return href="{% url 'feed' %}">&larr; Back to Feed</a>
     <h1 id="saved-stories-title">Saved Stories</h1>
+    <div class="filters-popup-tabs saved-tabs" role="tablist" aria-label="Saved Stories">
+        <button class="filters-popup-tab" type="button" role="tab" id="stories-tab"
+                aria-selected="true" aria-controls="stories-panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+            All stories <span class="filters-popup-tab-count">{{ saved_total }}</span>
+        </button>
+        <button class="filters-popup-tab" type="button" role="tab" id="collections-tab"
+                aria-selected="false" aria-controls="collections-panel" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v11H3zM3 10h18"/></svg>
+            Collections <span class="filters-popup-tab-count">…</span>
+        </button>
+    </div>
+    <div id="stories-panel" role="tabpanel" aria-labelledby="stories-tab">
     {% if sorting %}
     <div class="saved-tools">
     <form class="saved-search" role="search" method="get" action="{% url 'feed' %}">
@@ -223,4 +236,6 @@ Template integration: Django (BSD-3-Clause), https://github.com/django/django/bl
             {% include "stories/_saved_grid.html" %}
         {% endfor %}
     </div>
+    </div>
+    {% include "stories/_saved_collections.html" only %}
 </main>
